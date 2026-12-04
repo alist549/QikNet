@@ -74,9 +74,10 @@ export const RULES = {
   // of releases is spread over several runs.
   siteCheckReserve: 30,
   loginPauseMinutes: 30,
-  // Health alert: one SMS after this many runs in a row with errors (15 min),
-  // and one SMS when a run is clean again.
-  alertAfterFailedRuns: 3,
+  // Health alert: one SMS after this many runs in a row with errors (30 min),
+  // and one SMS when a run is clean again. Short Ruijie console hiccups
+  // (15-25 min) clear up by themselves and don't need a text.
+  alertAfterFailedRuns: 6,
 };
 
 const HARARE_OFFSET_MINUTES = 120;
@@ -252,7 +253,7 @@ export async function runBlocker(env, { live, fetchImpl = fetch, now = () => new
   // report and the console session live inside the state record.
   state.lastReport = report;
   await env.STATE.put(BLOCKER_STATE_KEY, JSON.stringify(state));
-  log(`Blocker: ${report.kicked.length} kicked, ${report.blocked.length} blocked, ${report.wouldBlock.length} would block, ${report.released.length} released, ${report.errors.length} error(s), ${budget.used} requests.`);
+  log(`Blocker: ${report.kicked.length} kicked, ${report.blocked.length} blocked, ${report.wouldBlock.length} would block, ${report.released.length} released, ${report.errors.length} error(s), ${budget.used} requests.${errorSummary(report.errors)}`);
   return report;
 }
 
@@ -338,12 +339,29 @@ export async function checkHealth(env, state, report, { fetchImpl }) {
     }
     return;
   }
+  // Remember the last failing spell (with its error) so it can be looked up
+  // after it has cleared.
+  const lastIncident = health.failures
+    ? { since: health.since, until: report.checkedAt, runs: health.failures, error: health.lastError, alerted: Boolean(health.alerted) }
+    : health.lastIncident;
   if (health.alerted) {
     const minutes = Math.round((Date.parse(report.checkedAt) - Date.parse(health.since)) / 60_000);
     await sendBlockerSms(env, "QikNet Blocker Recovered", `QikNet blocker is working again (down about ${minutes} min, since ${harareTime(health.since)}).`, fetchImpl);
     report.healthAlert = "recovered";
   }
-  state.health = { failures: 0, lastOk: report.checkedAt };
+  state.health = { failures: 0, lastOk: report.checkedAt, ...(lastIncident ? { lastIncident } : {}) };
+}
+
+// The distinct error messages of a run, for the log line (the run summary
+// alone doesn't say what went wrong).
+export function errorSummary(errors) {
+  if (!errors.length) return "";
+  const counts = new Map();
+  for (const error of errors) {
+    const text = `${error.site ? `${error.site}: ` : ""}${error.message}`.slice(0, 160);
+    counts.set(text, (counts.get(text) ?? 0) + 1);
+  }
+  return ` Errors: ${[...counts].slice(0, 4).map(([text, n]) => (n > 1 ? `${text} (x${n})` : text)).join(" | ")}`;
 }
 
 async function sendBlockerSms(env, campaignName, message, fetchImpl) {

@@ -124,7 +124,7 @@ test("offence counts are seeded one per day blocked", () => {
   assert.equal(offences.b.count, 1);
 });
 
-test("health alert: one SMS after 3 failed runs, one when it recovers", async () => {
+test("health alert: one SMS after 6 failed runs, one when it recovers", async () => {
   const sent = [];
   const fetchImpl = async (url, init) => {
     sent.push(JSON.parse(init.body));
@@ -133,18 +133,34 @@ test("health alert: one SMS after 3 failed runs, one when it recovers", async ()
   const env = { BLOCKER_REPORT_SMS: "true", SMSPOP_TOKEN: "t", STOCK_REPORT_RECIPIENT: "263770000000", RETRY_DELAY_MS: "0" };
   const state = {};
   const run = (at, errors) => checkHealth(env, state, { checkedAt: at, errors }, { fetchImpl });
-  await run("2026-11-06T16:20:00Z", [{ message: "boom" }]);
-  await run("2026-11-06T16:25:00Z", [{ message: "boom" }]);
+  // A 25-minute hiccup (5 failed runs) clears without any SMS.
+  for (const minute of [0, 5, 10, 15, 20]) await run(`2026-11-06T16:${String(minute).padStart(2, "0")}:00Z`, [{ site: "Unit N", message: "boom" }]);
+  await run("2026-11-06T16:25:00Z", []);
   assert.equal(sent.length, 0);
-  await run("2026-11-06T16:30:00Z", [{ message: "boom" }]);
+  assert.deepEqual(state.health.lastIncident, { since: "2026-11-06T16:00:00Z", until: "2026-11-06T16:25:00Z", runs: 5, error: "Unit N: boom", alerted: false });
+  // 6 failed runs in a row (30 min) send one alert, then one recovery SMS.
+  for (const minute of [30, 35, 40, 45, 50]) await run(`2026-11-06T16:${minute}:00Z`, [{ message: "boom" }]);
+  assert.equal(sent.length, 0);
+  await run("2026-11-06T16:55:00Z", [{ message: "boom" }]);
   assert.equal(sent.length, 1);
-  await run("2026-11-06T16:35:00Z", [{ message: "boom" }]);
+  await run("2026-11-06T17:00:00Z", [{ message: "boom" }]);
   assert.equal(sent.length, 1);
-  await run("2026-11-06T16:40:00Z", []);
+  await run("2026-11-06T17:05:00Z", []);
   assert.equal(sent.length, 2);
-  await run("2026-11-06T16:45:00Z", []);
+  await run("2026-11-06T17:10:00Z", []);
   assert.equal(sent.length, 2);
   assert.equal(state.health.failures, 0);
+  assert.equal(state.health.lastIncident.runs, 7);
+  assert.equal(state.health.lastIncident.alerted, true);
+});
+
+test("the run log line names what went wrong", async () => {
+  const { errorSummary } = await import("../src/blocker.mjs");
+  assert.equal(errorSummary([]), "");
+  assert.equal(
+    errorSummary([{ site: "Unit N", message: "HTTP 502" }, { site: "Unit N", message: "HTTP 502" }, { message: "login failed" }]),
+    " Errors: Unit N: HTTP 502 (x2) | login failed",
+  );
 });
 
 test("a voucher in use on any site counts as paid; unknown or expired codes don't", async () => {
