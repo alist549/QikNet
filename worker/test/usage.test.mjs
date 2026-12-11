@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { endUsedUp, meterUsage, meteredHours, parseUsageHours, USAGE_RULES } from "../src/usage.mjs";
+import { isPaidRecord, noteInUse } from "../src/blocker.mjs";
+
+const hours = parseUsageHours();
+const voucher = (extra = {}) => ({ site: "Unit L", groupId: 1, pkg: "QikNetDailyVoucher2hrs", status: 2, timePeriod: 2160, usedTime: 0, uuid: "u1", disabled: false, ...extra });
+const seenFor = (code) => new Map([[code, { records: [{ account: code, authType: "15", userMac: "aaaa.bbbb.cccc", id: 7, groupId: 1, site: "Unit L" }] }]]);
+
+test("only 2h, 6h and Full Day packages switched to a longer clock limit are metered", () => {
+  assert.equal(meteredHours(voucher(), hours), 2);
+  assert.equal(meteredHours(voucher({ pkg: "QikNetDailyVoucher", timePeriod: 2160 }), hours), 24);
+  assert.equal(meteredHours(voucher({ timePeriod: 120 }), hours), null, "still a clock voucher");
+  assert.equal(meteredHours(voucher({ pkg: "QikNetWeeklyVoucher", timePeriod: 10080 }), hours), null);
+  assert.equal(meteredHours(voucher({ pkg: "STAFF", timePeriod: 0 }), hours), null);
+  assert.equal(meteredHours(voucher({ pkg: "AgentUnlimited", timePeriod: 0 }), hours), null);
+  assert.equal(meteredHours(voucher({ disabled: true }), hours), null);
+});
+
+test("time is only counted while in use, and a used-up voucher is reported after hours + 30 min", () => {
+  const state = {};
+  const vouchers = new Map([["abc123", voucher({ loginTime: Date.parse("2026-12-12T08:00:00Z") })]]);
+  let t = Date.parse("2026-12-12T08:00:00Z");
+  let usedUp = [];
+  // 30 five-minute runs in use = 2.5 hours = 2 hours + 30 min grace.
+  for (let run = 0; run < 30; run += 1) {
+    t += 5 * 60_000;
+    usedUp = meterUsage(state, { vouchers, seen: seenFor("abc123"), usageHours: hours, now: new Date(t) });
+    if (run < 29) assert.equal(usedUp.length, 0, `run ${run}`);
+  }
+  assert.equal(state.usage.v.abc123.m, 150);
+  assert.equal(usedUp.length, 1);
+  assert.equal(usedUp[0].code, "abc123");
+});
+
+test("not in use means not counted; long gaps between runs count as one normal run", () => {
+  const state = {};
+  const vouchers = new Map([["abc123", voucher({ loginTime: Date.parse("2026-12-12T08:00:00Z") })]]);
+  meterUsage(state, { vouchers, seen: seenFor("abc123"), usageHours: hours, now: new Date("2026-12-12T08:05:00Z") });
+  meterUsage(state, { vouchers, seen: new Map(), usageHours: hours, now: new Date("2026-12-12T08:10:00Z") });
+  meterUsage(state, { vouchers, seen: seenFor("abc123"), usageHours: hours, now: new Date("2026-12-12T09:10:00Z") });
+  assert.equal(state.usage.v.abc123.m, 2 * USAGE_RULES.normalGapMinutes);
+});
+
+test("vouchers already running when metering starts carry their clock time", () => {
+  const state = {};
+  const vouchers = new Map([["old111", voucher({ loginTime: Date.parse("2026-12-12T07:00:00Z"), usedTime: 60 })]]);
+  meterUsage(state, { vouchers, seen: seenFor("old111"), usageHours: hours, now: new Date("2026-12-12T08:00:00Z") });
+  assert.equal(state.usage.v.old111.m, 65);
+});
+
+test("a used-up voucher is disabled once and its devices kicked; dry runs change nothing", async () => {
+  const calls = [];
+  const ruijie = { api: async (api, init) => { calls.push({ api, init }); return { code: 0 }; } };
+  const state = { usage: { v: { abc123: { m: 151, h: 2, s: "Unit L" } }, done: {} } };
+  const v = voucher();
+  const item = { code: "abc123", voucher: v, entry: state.usage.v.abc123, records: seenFor("abc123").get("abc123").records };
+  const budget = { remaining: () => 40 };
+  const now = new Date("2026-12-12T10:00:00Z");
+
+  const dry = { errors: [] };
+  await endUsedUp(ruijie, [item], { state, live: false, report: dry, budget, now });
+  assert.equal(calls.length, 0);
+  assert.equal(dry.usedUp[0].dryRun, true);
+
+  const report = { errors: [] };
+  await endUsedUp(ruijie, [item], { state, live: true, report, budget, now });
+  assert.deepEqual(calls.map((c) => c.api), ["/intlSamVoucher/voucher/disableChanges", "/samTransfer/kick/user/offline"]);
+  assert.deepEqual(calls[0].init.params, { recordList: ["u1"] });
+  assert.ok(state.usage.done.abc123);
+  assert.equal(state.usage.v.abc123, undefined);
+  assert.equal(report.usedUp[0].kicked, 1);
+});
+
+test("a disabled voucher no longer counts as paid", () => {
+  const now = new Date("2026-12-12T10:00:00Z");
+  const record = { account: "abc123", authType: "15" };
+  assert.equal(isPaidRecord(record, new Map([["abc123", voucher()]]), now), true);
+  assert.equal(isPaidRecord(record, new Map([["abc123", voucher({ disabled: true })]]), now), false);
+});
+
+test("in use means signed in on the portal and connected to the Wi-Fi now", () => {
+  const seen = new Map();
+  noteInUse(seen, { groupId: 1, name: "Unit L" }, [
+    { account: "AAA111", authType: "15", userMac: "aaaa.bbbb.0001", onlineStatus: 1 },
+    { account: "bbb222", authType: "15", userMac: "aaaa.bbbb.0002", onlineStatus: 1 },
+    { account: "ccc333", authType: "15", userMac: "aaaa.bbbb.0001", onlineStatus: 0 },
+    { account: "Qiknetstaff", authType: "3", userMac: "aaaa.bbbb.0001", onlineStatus: 1 },
+  ], new Set(["aaaabbbb0001"]));
+  assert.deepEqual([...seen.keys()], ["aaa111"]);
+});

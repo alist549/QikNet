@@ -98,6 +98,10 @@ Alert history starts empty on the Worker. If a station is already down when you 
 
 The GitHub Actions workflows remain for manual runs only. Their schedules are off, so jobs never run in both places.
 
+## Usage-hour vouchers
+
+`src/usage.mjs` runs inside each blocker run. Ruijie counts voucher time on the clock from first sign-in, so the Worker counts hours of use instead: each run adds the time since the last run to every voucher with a device signed in on the portal and connected right now. When a voucher reaches its hours (`USAGE_HOURS`: 2h = 2, 6h = 6, Full Day = 24) plus 30 minutes, it is disabled in the console (staff can re-enable it) and its devices are kicked off the portal. Weekly, staff, vendor and AgentUnlimited packages aren't metered. A package is only metered once its Ruijie clock limit is longer than its hours; the 2h, 6h and Full Day packages are set to 1.5 days as a safety net. `USAGE_METER_LIVE = "false"` makes it report only.
+
 ## Non-payer blocker
 
 `src/blocker.mjs` runs every 5 minutes (`*/5 * * * *`), reusing its console session between runs. It signs in to the Ruijie web console (`src/console.mjs`, needs the `RUIJIE_WEB_USER` and `RUIJIE_WEB_PASSWORD` secrets) and, for each site:
@@ -108,7 +112,7 @@ The GitHub Actions workflows remain for manual runs only. Their schedules are of
 - on password SSIDs without the portal (QikCam, VIP2), keeps the two oldest devices and blocks extras;
 - skips a site if any lookup fails or more than 12 devices would be blocked at once.
 
-The 22:00 UTC run (00:00 Africa/Harare) sends one day-end SMS report (`BLOCKER_REPORT_SMS`, to `BLOCKER_REPORT_RECIPIENT` or else `STOCK_REPORT_RECIPIENT`), and every run lifts blocks whose time is up: 12 hours for a first offence, 24 for the second, 48 for the third and 72 from then on (counts kept per MAC for 30 days). Each run reads the real console blocklist and re-blocks anyone who has been removed from it. MACs blocked by hand are never touched. `BLOCKER_ALLOW_MACS` (comma-separated) is never blocked. `BLOCKER_LIVE = "false"` makes it report only. Manual run: `POST /run/blocker?live=false`.
+The 22:00 UTC run (00:00 Africa/Harare) sends one day-end SMS report (`BLOCKER_REPORT_SMS`, to `BLOCKER_REPORT_RECIPIENT` or else `STOCK_REPORT_RECIPIENT`), and every run lifts blocks whose time is up: 30 minutes for a first offence that day, then 1, 2, 4, 6 and 12 hours. At midnight every block the job made is lifted and the counts start again. Each run reads the real console blocklist and re-blocks anyone who has been removed from it. MACs blocked by hand are never touched. `BLOCKER_ALLOW_MACS` (comma-separated) is never blocked. `BLOCKER_LIVE = "false"` makes it report only. Manual run: `POST /run/blocker?live=false`.
 
 ## Station alerts
 

@@ -31,6 +31,11 @@ MONITOR_QUIET_HOURS = "22-7"
 MONITOR_SUMMARY_HOUR = "7"
 # Non-payer blocker: "true" adds MACs to the Wi-Fi blocklist; "false" only reports.
 BLOCKER_LIVE = "true"
+# Usage-hour vouchers: package=hours of use. Metered only once the Ruijie
+# package's clock limit is longer than these hours (set to 1.5 days, Dec 2026).
+USAGE_HOURS = "QikNetDailyVoucher2hrs=2, QikNetDailyVoucher6hrs=6, QikNetDailyVoucher=24"
+# "true" disables used-up vouchers and kicks their devices; "false" only reports.
+USAGE_METER_LIVE = "true"
 # One day-end report SMS at 00:00 Harare (no per-block SMS).
 BLOCKER_REPORT_SMS = "true"
 RUIJIE_API_BASE_URL = "https://cloud-eu.ruijienetworks.com"
