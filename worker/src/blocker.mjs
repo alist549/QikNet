@@ -210,7 +210,7 @@ export async function runBlocker(env, { live, fetchImpl = fetch, now = () => new
     // then (their Ruijie expiry is still in the future).
     for (const [code, voucher] of vouchers) {
       const usedUpAt = voucher.disabled ? usedUpExpiry(state, code) : null;
-      if (usedUpAt) voucher.expiry = usedUpAt;
+      if (usedUpAt) Object.assign(voucher, { expiry: usedUpAt, usedUp: true });
     }
     pruneVoucherCache(state, startedAt);
     // Vouchers with a device signed in and connected right now, for the usage meter.
@@ -499,7 +499,10 @@ async function checkSite(ruijie, site, { state, allowList, vouchers = new Map(),
     // A code that no site knows about (deleted, or never ours) is not a paid voucher.
     if (found.missing) continue;
     const expiry = found.expiry;
-    if (expiry == null || expiry > now.getTime() - RULES.expiryGraceHours * 3_600_000) paidMacs.add(mac);
+    // The 12-hour grace covers Ruijie's slow clock expiry. A voucher the meter
+    // ended for time or data used is over at once: its device is treated like
+    // any expired voucher (blocked only while it keeps pulling data).
+    if (!found.usedUp && (expiry == null || expiry > now.getTime() - RULES.expiryGraceHours * 3_600_000)) paidMacs.add(mac);
     if (shouldKick(record, expiry, now) && kicks.length < RULES.maxKicksPerSitePerRun) {
       kicks.push({ site: site.name, groupId: site.groupId, mac, code, expiredHoursAgo: Math.round(((now.getTime() - expiry) / 3_600_000) * 10) / 10, record });
     }
@@ -719,7 +722,7 @@ export function isPaidRecord(record, vouchers, now) {
 async function findVoucher(ruijie, code, { site, sites, vouchers, state, now, search }) {
   const key = String(code ?? "").toLowerCase();
   const inUse = vouchers.get(key);
-  if (inUse) return { expiry: inUse.expiry };
+  if (inUse) return { expiry: inUse.expiry, usedUp: Boolean(inUse.usedUp) };
   const cache = (state.voucherCache ??= {});
   const cached = cache[key];
   if (cached && !cached.missing) return { expiry: cached.expiry };
