@@ -47,6 +47,10 @@ test("vouchers already running when metering starts carry their clock time", () 
   const vouchers = new Map([["old111", voucher({ loginTime: Date.parse("2026-12-12T07:00:00Z"), usedTime: 60 })]]);
   meterUsage(state, { vouchers, seen: seenFor("old111"), usageHours: hours, now: new Date("2026-12-12T08:00:00Z") });
   assert.equal(state.usage.v.old111.m, 65);
+  // One that had already run out on the clock is used up the first time it is seen.
+  vouchers.set("gone22", voucher({ loginTime: Date.parse("2026-12-12T03:00:00Z"), usedTime: 300 }));
+  const usedUp = meterUsage(state, { vouchers, seen: seenFor("gone22"), usageHours: hours, now: new Date("2026-12-12T08:05:00Z") });
+  assert.deepEqual(usedUp.map((u) => u.code), ["gone22"]);
 });
 
 test("a used-up voucher is disabled once and its devices kicked; dry runs change nothing", async () => {

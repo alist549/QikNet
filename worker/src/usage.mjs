@@ -63,10 +63,12 @@ export function meterUsage(state, { vouchers, seen, usageHours, now }) {
     const voucher = vouchers.get(code);
     const hours = meteredHours(voucher, usageHours);
     if (!hours || usage.done[code]) continue;
-    // Vouchers already running when metering started were on clock time until
-    // then: their clock minutes so far count as used.
+    // Vouchers signed in before metering started were sold on clock time:
+    // their clock minutes so far count as used. (Switching the package's clock
+    // limit to 1.5 days revives vouchers that had already run out; they are
+    // ended the first time they are used.)
     usage.since ??= now.toISOString();
-    const seed = voucher.loginTime && voucher.loginTime < Date.parse(usage.since) ? Math.min(voucher.usedTime, hours * 60) : 0;
+    const seed = voucher.loginTime && voucher.loginTime < Date.parse(usage.since) ? voucher.usedTime : 0;
     const entry = (usage.v[code] ??= { m: seed, h: hours, s: voucher.site });
     entry.m = Math.round((entry.m + minutes) * 10) / 10;
     entry.at = now.toISOString();
