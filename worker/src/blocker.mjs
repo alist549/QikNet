@@ -474,7 +474,7 @@ async function checkSite(ruijie, site, { state, allowList, vouchers = new Map(),
   // Devices online now whose recent voucher(s) are no longer active: look up
   // when the newest one expired, and keep them as customers inside the grace period.
   const onlineMacs = new Set(clients.map((client) => normaliseMac(client.mac)));
-  noteInUse(seen, site, records, onlineMacs);
+  noteInUse(seen, site, records, new Map(clients.map((client) => [normaliseMac(client.mac), client])));
   const newestCode = new Map();
   for (const record of records) {
     const mac = normaliseMac(record.userMac);
@@ -525,14 +525,24 @@ async function checkSite(ruijie, site, { state, allowList, vouchers = new Map(),
 
 // A voucher is in use while one of its sign-ins is online on the portal and
 // that device is connected to this site's Wi-Fi right now.
-export function noteInUse(seen, site, records, onlineMacs) {
+// Each sign-in carries its device's data counter for the current Wi-Fi
+// connection (bytes) and when that connection started.
+export function noteInUse(seen, site, records, clientsByMac) {
   for (const record of records) {
     if (Number(record.onlineStatus) !== 1 || String(record.authType ?? "15") !== "15") continue;
-    if (!onlineMacs.has(normaliseMac(record.userMac))) continue;
+    const client = clientsByMac.get(normaliseMac(record.userMac));
+    if (!client) continue;
     const code = String(record.account ?? "").toLowerCase();
     if (!code) continue;
     const entry = seen.get(code) ?? { records: [] };
-    entry.records.push({ ...record, groupId: site.groupId, site: site.name });
+    entry.records.push({
+      ...record,
+      groupId: site.groupId,
+      site: site.name,
+      mac: normaliseMac(record.userMac),
+      bytes: Number(client.flowUpDown ?? 0),
+      connectedAt: Number(client.onlineTime ?? 0),
+    });
     seen.set(code, entry);
   }
 }
@@ -671,6 +681,7 @@ function indexVoucher(index, voucher, site) {
     status: Number(voucher.status),
     expiry: expiry > 0 ? expiry : null,
     maxClients: Number(voucher.maxClients) || null,
+    quotaMb: Number(voucher.quota) || 0,
     uuid: voucher.uuid,
     timePeriod: Number(voucher.timePeriod) || 0,
     usedTime: Number(voucher.usedTime) || 0,

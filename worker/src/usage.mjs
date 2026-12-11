@@ -7,10 +7,13 @@ import { formatError } from "./shared.mjs";
 // hours plus a grace period, it is disabled in Ruijie (staff can re-enable it in
 // the console) and its devices are kicked off the portal.
 //
-// Only packages listed in USAGE_HOURS are metered (staff, vendor and weekly
-// packages are left alone), and only once their Ruijie package gives more time
-// than the hours sold (the package's clock limit is then just a safety net).
-// Until then Ruijie's own clock ends them, as before.
+// Time: only packages listed in USAGE_HOURS are metered (staff, vendor and
+// weekly packages are left alone), and only once their Ruijie package gives
+// more time than the hours sold (the package's clock limit is then a safety
+// net). Until then Ruijie's own clock ends them, as before.
+// Data: every sold QikNet voucher whose package has a data cap is ended once
+// its devices have used that much (Ruijie doesn't enforce the cap itself).
+// The meter keeps minutes, MB and devices per voucher in state.usage.
 
 export const USAGE_RULES = {
   graceMinutes: 30,
@@ -37,7 +40,7 @@ export function parseUsageHours(text = DEFAULT_USAGE_HOURS) {
   return hours;
 }
 
-// Hours of use a voucher is sold with, or null when it isn't metered.
+// Hours of use a voucher is sold with, or null when its time isn't metered.
 export function meteredHours(voucher, usageHours) {
   if (!voucher || voucher.disabled) return null;
   const hours = usageHours[String(voucher.pkg ?? "").toLowerCase()];
@@ -47,9 +50,17 @@ export function meteredHours(voucher, usageHours) {
   return hours;
 }
 
-// Adds this run's time to the vouchers in use and returns those now used up.
-// seen: Map code -> { records: [{ ...authRecord, groupId, site }] } of sign-ins
-// that are online on the portal and connected right now.
+// Data cap in MB set on the voucher's Ruijie package (sold QikNet packages
+// only), or null. Ruijie doesn't enforce it on these APs, so the Worker does.
+export function dataCapMb(voucher) {
+  if (!voucher || voucher.disabled || !/^qiknet/i.test(String(voucher.pkg ?? ""))) return null;
+  return voucher.quotaMb > 0 ? voucher.quotaMb : null;
+}
+
+// Adds this run's time and data to the vouchers in use and returns those now
+// used up. seen: Map code -> { records } of sign-ins online on the portal and
+// connected right now, each with its device's data counter (bytes) and when
+// that Wi-Fi connection started (connectedAt).
 export function meterUsage(state, { vouchers, seen, usageHours, now }) {
   const usage = (state.usage ??= { v: {}, done: {} });
   const nowMs = now.getTime();
@@ -62,17 +73,39 @@ export function meterUsage(state, { vouchers, seen, usageHours, now }) {
   for (const [code, observation] of seen) {
     const voucher = vouchers.get(code);
     const hours = meteredHours(voucher, usageHours);
-    if (!hours || usage.done[code]) continue;
-    // Vouchers signed in before metering started were sold on clock time:
-    // their clock minutes so far count as used. (Switching the package's clock
-    // limit to 1.5 days revives vouchers that had already run out; they are
-    // ended the first time they are used.)
-    usage.since ??= now.toISOString();
-    const seed = voucher.loginTime && voucher.loginTime < Date.parse(usage.since) ? voucher.usedTime : 0;
-    const entry = (usage.v[code] ??= { m: seed, h: hours, s: voucher.site });
-    entry.m = Math.round((entry.m + minutes) * 10) / 10;
+    const cap = dataCapMb(voucher);
+    if ((!hours && !cap) || usage.done[code]) continue;
+    let entry = usage.v[code];
+    if (!entry) {
+      // Vouchers signed in before metering started were sold on clock time:
+      // their clock minutes so far count as used. (Switching the package's
+      // clock limit to 1.5 days revives vouchers that had already run out;
+      // they are ended the first time they are used.)
+      usage.since ??= now.toISOString();
+      const seed = hours && voucher.loginTime && voucher.loginTime < Date.parse(usage.since) ? voucher.usedTime : 0;
+      entry = usage.v[code] = { m: seed, mb: 0, s: voucher.site, d: {} };
+    }
+    entry.h = hours ?? undefined;
+    entry.q = cap ?? undefined;
+    entry.d ??= {};
+    entry.mb ??= 0;
+    if (hours) entry.m = Math.round((entry.m + minutes) * 10) / 10;
+    // Data: each device's counter covers its current Wi-Fi connection, so add
+    // what it grew by since the last run, or all of it on a new connection.
+    for (const record of observation.records) {
+      const before = entry.d[record.mac];
+      const sameConnection = before && before.t === record.connectedAt && record.bytes >= before.b;
+      // A connection that started well before this voucher was signed in
+      // carries data from before (an earlier voucher): start counting now.
+      const olderConnection = record.connectedAt > 0 && Number(record.loginTimes) > 0 && record.connectedAt < Number(record.loginTimes) - 60_000;
+      const added = sameConnection ? record.bytes - before.b : olderConnection ? 0 : record.bytes;
+      entry.mb = Math.round((entry.mb + added / 1_048_576) * 10) / 10;
+      entry.d[record.mac] = { b: record.bytes, t: record.connectedAt, site: record.site };
+    }
     entry.at = now.toISOString();
-    if (entry.m >= hours * 60 + USAGE_RULES.graceMinutes) usedUp.push({ code, voucher, entry, records: observation.records });
+    const timeUp = hours && entry.m >= hours * 60 + USAGE_RULES.graceMinutes;
+    const dataUp = cap && entry.mb >= cap;
+    if (timeUp || dataUp) usedUp.push({ code, voucher, entry, records: observation.records, reason: timeUp ? "time" : "data" });
   }
   const forgetBefore = nowMs - USAGE_RULES.forgetAfterHours * 3_600_000;
   for (const [code, entry] of Object.entries(usage.v)) if (Date.parse(entry.at) < forgetBefore) delete usage.v[code];
@@ -84,8 +117,8 @@ export function meterUsage(state, { vouchers, seen, usageHours, now }) {
 // Disables used-up vouchers and kicks their devices off the portal.
 export async function endUsedUp(ruijie, usedUp, { state, live, report, budget, now }) {
   const results = (report.usedUp ??= []);
-  for (const { code, voucher, entry, records } of usedUp.slice(0, USAGE_RULES.maxUsedUpPerRun)) {
-    const item = { code, site: voucher.site, pkg: voucher.pkg, hours: entry.h, usedMinutes: Math.round(entry.m), devices: records.length };
+  for (const { code, voucher, entry, records, reason } of usedUp.slice(0, USAGE_RULES.maxUsedUpPerRun)) {
+    const item = { code, site: voucher.site, pkg: voucher.pkg, reason, hours: entry.h, usedMinutes: Math.round(entry.m), capMb: entry.q, usedMb: Math.round(entry.mb), devices: Object.keys(entry.d ?? {}).length };
     if (!live) {
       results.push({ ...item, dryRun: true });
       continue;
@@ -104,7 +137,7 @@ export async function endUsedUp(ruijie, usedUp, { state, live, report, budget, n
       report.errors.push({ site: voucher.site, message: `Disable voucher ${code} failed: ${formatError(error)}` });
       continue;
     }
-    state.usage.done[code] = { at: now.toISOString(), site: voucher.site, m: Math.round(entry.m), h: entry.h };
+    state.usage.done[code] = { at: now.toISOString(), site: voucher.site, reason, m: Math.round(entry.m), h: entry.h, mb: Math.round(entry.mb), q: entry.q, devices: Object.keys(entry.d ?? {}).length };
     delete state.usage.v[code];
     item.kicked = 0;
     for (const record of records) {

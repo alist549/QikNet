@@ -5,7 +5,8 @@ import { isPaidRecord, noteInUse } from "../src/blocker.mjs";
 
 const hours = parseUsageHours();
 const voucher = (extra = {}) => ({ site: "Unit L", groupId: 1, pkg: "QikNetDailyVoucher2hrs", status: 2, timePeriod: 2160, usedTime: 0, uuid: "u1", disabled: false, ...extra });
-const seenFor = (code) => new Map([[code, { records: [{ account: code, authType: "15", userMac: "aaaa.bbbb.cccc", id: 7, groupId: 1, site: "Unit L" }] }]]);
+const seenFor = (code, bytes = 0, connectedAt = 1) => new Map([[code, { records: [{ account: code, authType: "15", userMac: "aaaa.bbbb.cccc", mac: "aaaabbbbcccc", id: 7, groupId: 1, site: "Unit L", bytes, connectedAt }] }]]);
+const MB = 1_048_576;
 
 test("only 2h, 6h and Full Day packages switched to a longer clock limit are metered", () => {
   assert.equal(meteredHours(voucher(), hours), 2);
@@ -90,6 +91,43 @@ test("in use means signed in on the portal and connected to the Wi-Fi now", () =
     { account: "bbb222", authType: "15", userMac: "aaaa.bbbb.0002", onlineStatus: 1 },
     { account: "ccc333", authType: "15", userMac: "aaaa.bbbb.0001", onlineStatus: 0 },
     { account: "Qiknetstaff", authType: "3", userMac: "aaaa.bbbb.0001", onlineStatus: 1 },
-  ], new Set(["aaaabbbb0001"]));
+  ], new Map([["aaaabbbb0001", { flowUpDown: 5 * MB, onlineTime: 99 }]]));
   assert.deepEqual([...seen.keys()], ["aaa111"]);
+  assert.equal(seen.get("aaa111").records[0].bytes, 5 * MB);
+});
+
+test("data caps: device counters are added up across runs and reconnections", () => {
+  const state = {};
+  const vouchers = new Map([["dat111", voucher({ quotaMb: 3072, loginTime: Date.parse("2026-12-12T08:00:00Z") })]]);
+  const at = (minute) => new Date(Date.parse("2026-12-12T08:00:00Z") + minute * 60_000);
+  meterUsage(state, { vouchers, seen: seenFor("dat111", 1000 * MB, 1), usageHours: hours, now: at(5) });
+  meterUsage(state, { vouchers, seen: seenFor("dat111", 1500 * MB, 1), usageHours: hours, now: at(10) });
+  // Reconnected: the counter starts again from zero.
+  let usedUp = meterUsage(state, { vouchers, seen: seenFor("dat111", 1000 * MB, 2), usageHours: hours, now: at(15) });
+  assert.equal(state.usage.v.dat111.mb, 2500);
+  assert.equal(usedUp.length, 0);
+  usedUp = meterUsage(state, { vouchers, seen: seenFor("dat111", 1600 * MB, 2), usageHours: hours, now: at(20) });
+  assert.deepEqual(usedUp.map((u) => [u.code, u.reason]), [["dat111", "data"]]);
+});
+
+test("data caps apply to weekly vouchers too, never to staff ones", () => {
+  const state = {};
+  const vouchers = new Map([
+    ["week11", voucher({ pkg: "QikNetWeeklyVoucher", timePeriod: 10080, quotaMb: 20480 })],
+    ["staff1", voucher({ pkg: "STAFF", timePeriod: 0, quotaMb: 100 })],
+  ]);
+  const seen = new Map([...seenFor("week11", 21000 * MB), ...seenFor("staff1", 21000 * MB)]);
+  const usedUp = meterUsage(state, { vouchers, seen, usageHours: hours, now: new Date("2026-12-12T08:05:00Z") });
+  assert.deepEqual(usedUp.map((u) => [u.code, u.reason]), [["week11", "data"]]);
+  assert.equal(state.usage.v.week11.m, 0, "weekly time isn't metered");
+});
+
+test("a device that buys a new voucher without reconnecting starts from zero on it", () => {
+  const state = {};
+  const vouchers = new Map([["new222", voucher({ quotaMb: 3072 })]]);
+  const seen = seenFor("new222", 4000 * MB, Date.parse("2026-12-12T06:00:00Z"));
+  seen.get("new222").records[0].loginTimes = Date.parse("2026-12-12T08:00:00Z");
+  const usedUp = meterUsage(state, { vouchers, seen, usageHours: hours, now: new Date("2026-12-12T08:05:00Z") });
+  assert.equal(usedUp.length, 0);
+  assert.equal(state.usage.v.new222.mb, 0);
 });
