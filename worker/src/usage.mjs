@@ -69,6 +69,12 @@ export function meterUsage(state, { vouchers, seen, usageHours, now }) {
     : USAGE_RULES.normalGapMinutes;
   const minutes = gap >= USAGE_RULES.maxGapMinutes ? USAGE_RULES.normalGapMinutes : gap;
   usage.lastAt = now.toISOString();
+  // Data counts from the first data release started some vouchers at zero by
+  // mistake: count every device's current connection again.
+  if (usage.dataVersion !== 2) {
+    for (const entry of Object.values(usage.v)) Object.assign(entry, { d: {}, mb: 0 });
+    usage.dataVersion = 2;
+  }
   const usedUp = [];
   for (const [code, observation] of seen) {
     const voucher = vouchers.get(code);
@@ -95,10 +101,9 @@ export function meterUsage(state, { vouchers, seen, usageHours, now }) {
     for (const record of observation.records) {
       const before = entry.d[record.mac];
       const sameConnection = before && before.t === record.connectedAt && record.bytes >= before.b;
-      // A connection that started well before this voucher was signed in
-      // carries data from before (an earlier voucher): start counting now.
-      const olderConnection = record.connectedAt > 0 && Number(record.loginTimes) > 0 && record.connectedAt < Number(record.loginTimes) - 60_000;
-      const added = sameConnection ? record.bytes - before.b : olderConnection ? 0 : record.bytes;
+      // A connection another voucher was used on first carries that
+      // voucher's data: start counting from now.
+      const added = sameConnection ? record.bytes - before.b : record.sharedConnection ? 0 : record.bytes;
       entry.mb = Math.round((entry.mb + added / 1_048_576) * 10) / 10;
       entry.d[record.mac] = { b: record.bytes, t: record.connectedAt, site: record.site };
     }

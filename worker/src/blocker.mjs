@@ -535,13 +535,24 @@ export function noteInUse(seen, site, records, clientsByMac) {
     const code = String(record.account ?? "").toLowerCase();
     if (!code) continue;
     const entry = seen.get(code) ?? { records: [] };
+    const mac = normaliseMac(record.userMac);
+    const connectedAt = Number(client.onlineTime ?? 0);
+    // Another voucher signed in on this same Wi-Fi connection before this one:
+    // the device's counter holds that voucher's data too.
+    const sharedConnection = records.some((other) =>
+      other !== record &&
+      normaliseMac(other.userMac) === mac &&
+      String(other.account ?? "").toLowerCase() !== code &&
+      Number(other.loginTimes) >= connectedAt &&
+      Number(other.loginTimes) < Number(record.loginTimes));
     entry.records.push({
       ...record,
+      sharedConnection,
       groupId: site.groupId,
       site: site.name,
-      mac: normaliseMac(record.userMac),
+      mac,
       bytes: Number(client.flowUpDown ?? 0),
-      connectedAt: Number(client.onlineTime ?? 0),
+      connectedAt,
     });
     seen.set(code, entry);
   }

@@ -126,8 +126,20 @@ test("a device that buys a new voucher without reconnecting starts from zero on 
   const state = {};
   const vouchers = new Map([["new222", voucher({ quotaMb: 3072 })]]);
   const seen = seenFor("new222", 4000 * MB, Date.parse("2026-12-12T06:00:00Z"));
-  seen.get("new222").records[0].loginTimes = Date.parse("2026-12-12T08:00:00Z");
+  seen.get("new222").records[0].sharedConnection = true;
   const usedUp = meterUsage(state, { vouchers, seen, usageHours: hours, now: new Date("2026-12-12T08:05:00Z") });
   assert.equal(usedUp.length, 0);
   assert.equal(state.usage.v.new222.mb, 0);
+});
+
+test("a connection is shared when another voucher signed in on it first", () => {
+  const seen = new Map();
+  const at = (h) => Date.parse(`2026-12-12T${h}:00:00Z`);
+  noteInUse(seen, { groupId: 1, name: "Unit L" }, [
+    { account: "old111", authType: "15", userMac: "aaaa.bbbb.0001", onlineStatus: 0, loginTimes: at("07") },
+    { account: "new222", authType: "15", userMac: "aaaa.bbbb.0001", onlineStatus: 1, loginTimes: at("09") },
+    { account: "own333", authType: "15", userMac: "aaaa.bbbb.0002", onlineStatus: 1, loginTimes: at("09") },
+  ], new Map([["aaaabbbb0001", { flowUpDown: 1, onlineTime: at("06") }], ["aaaabbbb0002", { flowUpDown: 1, onlineTime: at("08") }]]));
+  assert.equal(seen.get("new222").records[0].sharedConnection, true);
+  assert.equal(seen.get("own333").records[0].sharedConnection, false);
 });
