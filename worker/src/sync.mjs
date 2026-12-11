@@ -231,7 +231,8 @@ function createQikNetClient({ baseUrl, email, password, fetchImpl }) {
     if (!item.qiknetBranchCode) throw new Error(`QikNet branch code is missing for ${item.branch.qiknetName}.`);
     const result = await request(`/super/branches/${encodeURIComponent(item.qiknetBranchCode)}/inventory/text`, {
       method: "POST",
-      timeoutMs: 120_000,
+      // A 700-1000 code import takes 2+ minutes on QikNet's side (Dec 2026).
+      timeoutMs: 300_000,
       body: { voucherType: config.voucherGroups[item.qiknetGroup].qiknetType, voucherCodes: vouchers.join(",") },
     });
     const outcome = result.data && result.importedRows == null ? result.data : result;
