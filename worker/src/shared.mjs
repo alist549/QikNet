@@ -6,9 +6,13 @@ export const FREE_PLAN_SUBREQUESTS = 50;
 // Must match the [triggers] crons in wrangler.toml.
 // Every 30 minutes, off the blocker's 5-minute marks, to spare the Ruijie API quota.
 export const MONITOR_CRON = "7,37 * * * *";
-// 05:30 and 17:30 Africa/Harare, with follow-ups at :38, :46 and :54 that finish any
-// voucher groups deferred to stay within the free-plan request limit.
+// Daily safety check at 05:30 and 17:30 Africa/Harare (follow-ups at :38, :46, :54):
+// tops up only groups that fell below stockPolicy.emergencyBelow. Silent when healthy.
 export const SYNC_CRON = "30,38,46,54 3,15 * * *";
+// Monthly top-up on the 1st, 05:00-06:56 Africa/Harare every 4 minutes: every
+// voucher group goes back to stockPolicy.target. Each run does about 3 groups
+// (free-plan request limit), so the window leaves plenty of room for 28 groups.
+export const MONTHLY_SYNC_CRON = "0-56/4 3,4 1 * *";
 // Non-payer blocker every 5 minutes. The 22:00 UTC run (00:00 Africa/Harare)
 // first releases the day's blocks and sends the day-end report.
 export const BLOCKER_CRON = "*/5 * * * *";

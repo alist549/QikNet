@@ -7,8 +7,9 @@
     "projectsUrl": "https://cloud-eu.ruijienetworks.com/macc5/adminIntl/#/monitor_overview_global_menu"
   },
   "stockPolicy": {
+    "target": 1000,
+    "emergencyBelow": 100,
     "minimum": 200,
-    "target": 200,
     "batchSize": 200,
     "criticalBelow": 100,
     "criticalBatchSize": 200
