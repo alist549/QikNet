@@ -22,9 +22,10 @@ export const USAGE_RULES = {
   maxGapMinutes: 10,
   normalGapMinutes: 5,
   maxUsedUpPerRun: 4,
-  // Meter entries not seen in use for this long are dropped (Ruijie's clock
-  // limit has ended the voucher by then).
-  forgetAfterHours: 72,
+  // Meter entries not seen in use for this long are dropped. Must be longer
+  // than the Ruijie clock limit (3 days since 2026-12-12), or a voucher could
+  // start again from zero.
+  forgetAfterHours: 4 * 24,
   doneMemoryDays: 8,
 };
 
