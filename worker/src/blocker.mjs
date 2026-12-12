@@ -13,7 +13,7 @@ import { DEFAULT_USAGE_HOURS, endUsedUp, meterUsage, parseUsageHours, usedUpExpi
 // still active: in use (status 2) and not past its expiry time. A device whose
 // voucher has expired counts as unpaid, unless it expired less than 12 hours
 // ago (grace period for recent customers).
-// - Never had a voucher: blocked once it has used 10 MB or is moving more than
+// - Never had a voucher: blocked once it has used 25 MB or is moving more than
 //   50 kbps right now (the portal alone shouldn't let it do either).
 // - Had a voucher that has now expired: blocked only if it is moving more than
 //   50 kbps right now. Its data counter includes time it paid for, and a device
@@ -60,7 +60,8 @@ export const RULES = {
   // itself doesn't say (account sign-ins such as "Qiknetstaff").
   staffDefaultMaxDevices: 2,
   staffWindowDays: 7,
-  minDataBytes: 10 * 1024 * 1024,
+  // A device with no voucher is blocked once it has used this much (Alistair, 2026-12-12: 25 MB, first and repeat offences alike).
+  minDataBytes: 25 * 1024 * 1024,
   liveRateBps: 50_000,
   liveRateMinConnectedMinutes: 10,
   maxPasswordDevices: 2,
@@ -156,9 +157,14 @@ export async function runBlocker(env, { live, fetchImpl = fetch, now = () => new
     }
     // Switch to the lighter scheme (Dec 2026): counts from the old 30-day
     // record don't carry over.
-    if (state.blockScheme !== 2) {
+    if ((state.blockScheme ?? 0) < 2) {
       state.offences = {};
       state.blockScheme = 2;
+    }
+    // 2026-12-12: the whole blocklist was cleared by hand on every site and
+    // offence counts start again.
+    if (state.blockScheme < 3) {
+      Object.assign(state, { blocked: {}, pendingRelease: [], offences: {}, blockScheme: 3 });
     }
     for (const entry of Object.values(state.blocked ?? {})) {
       if (entry.releaseAt) continue;
