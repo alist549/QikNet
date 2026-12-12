@@ -58,9 +58,9 @@
   /* ---------- UI ---------- */
   var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   var hit = el('button', 'qa-hit'); hit.type = 'button'; hit.setAttribute('aria-label', 'Chat with QikNet Assist'); hit.setAttribute('aria-expanded', 'false');
-  var hf = el('img'); hf.src = face; hf.alt = ''; hf.width = 56; hf.height = 56; hit.append(hf);
+  var hf = el('img'); hf.src = face; hf.alt = ''; hf.width = 72; hf.height = 72; hit.append(hf, el('span', 'qa-blink'), el('span', 'qa-jet'));
   var say = el('button', 'qa-say'); say.type = 'button';
-  say.append(el('span', null, 'Need help? Ask me'));
+  var sayText = el('span', null, 'Need help? Ask me'); say.append(sayText);
   var box = el('section', 'qa'); box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'QikNet Assist');
   box.innerHTML = '<header class="qa-head"><img src="' + face + '" alt="" width="44" height="44"><div><b>QikNet Assist</b><small><i></i>Online · Wi-Fi &amp; Starlink help</small></div>' +
     '<button type="button" class="qa-x" aria-label="Close chat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>' +
@@ -146,5 +146,59 @@
   box.querySelector('.qa-x').onclick = function () { open(false); hit.focus(); };
   form.onsubmit = function (e) { e.preventDefault(); ask(inp.value); inp.value = ''; };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) open(false); });
-  setTimeout(function () { if (box.hidden) { say.classList.add('on'); setTimeout(function () { say.classList.remove('on'); }, 7000); } }, 3500);
+
+  /* ---- flying robot: parks in empty space beside the section you are looking at ---- */
+  // [element, where the robot parks, where its speech bubble goes, what it says]
+  var DOCKS = [
+    ['.deal', 'on-top', 'left', 'Hi! Tap me if you need help.'],
+    ['.steps', 'below', 'left', 'Full Day is the most popular.'],
+    ['#starlink h2', 'beside', 'above', 'Want your own Starlink?'],
+    ['#help h2', 'beside', 'above', 'Ask me anything.'],
+    ['footer .cl', 'beside', 'above', 'We are on WhatsApp too.']
+  ];
+  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var pos = { x: innerWidth - 90, y: innerHeight - 110 }, sayTimer = 0, lastDock = -2, seen = {}, bubble_ = 'left';
+  function size() { return innerWidth < 600 ? 64 : 76; }
+  function corner() { var z = size(); return { x: innerWidth - z - 12, y: innerHeight - z - 12, d: -1, b: 'left' }; }
+  function target() {
+    var z = size(), best = -1, bestVis = 0;
+    if (!box.hidden) return corner();
+    DOCKS.forEach(function (d, i) {
+      var n = document.querySelector(d[0]); if (!n) return;
+      var r = n.getBoundingClientRect(), vis = Math.min(r.bottom, innerHeight - 60) - Math.max(r.top, 90);
+      if (vis > 0 && r.height && vis / r.height > bestVis) { bestVis = vis / r.height; best = i; }
+    });
+    if (best < 0 || bestVis < .6) return corner();
+    var d = DOCKS[best], r = document.querySelector(d[0]).getBoundingClientRect();
+    var wrap = document.querySelector('.w').getBoundingClientRect(), edge = Math.min(wrap.right, innerWidth - 8) - z, x, y;
+    if (d[1] === 'on-top') { x = Math.min(r.right - z * .6, innerWidth - z - 8); y = r.top - z * .72; }
+    else if (d[1] === 'below') { x = Math.min(r.right, edge + z) - z; y = r.bottom + 10; }
+    else { x = edge; y = r.top + (r.height - z) / 2; }
+    if (y < 84 || y > innerHeight - z - 16) return corner();
+    return { x: x, y: y, d: best, b: d[2] };
+  }
+  function speak(text) {
+    sayText.textContent = text; say.classList.add('on');
+    clearTimeout(sayTimer); sayTimer = setTimeout(function () { say.classList.remove('on'); }, 4200);
+  }
+  function frame() {
+    var t = target(), z = size(), dx = t.x - pos.x, dy = t.y - pos.y, far = Math.abs(dx) + Math.abs(dy);
+    pos.x += calm ? dx : dx * .09; pos.y += calm ? dy : dy * .09;
+    var tilt = Math.max(-18, Math.min(18, dx * .25));
+    hit.style.transform = 'translate3d(' + pos.x.toFixed(1) + 'px,' + pos.y.toFixed(1) + 'px,0) rotate(' + tilt.toFixed(1) + 'deg)';
+    hit.classList.toggle('qa-fly', far > 6);
+    if (far > 40) say.classList.remove('on');
+    var sx, sy;
+    if (bubble_ === 'above') { sx = pos.x + z - say.offsetWidth; sy = pos.y - say.offsetHeight - 6; }
+    else { sx = pos.x - say.offsetWidth - 6; sy = pos.y + z * .45 - say.offsetHeight; }
+    say.style.transform = 'translate3d(' + Math.max(8, sx).toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0)';
+    if (far < 24 && t.d !== lastDock && box.hidden) {
+      lastDock = t.d; bubble_ = t.b;
+      if (t.d >= 0 && !seen[t.d]) { seen[t.d] = 1; speak(DOCKS[t.d][3]); }
+    }
+    requestAnimationFrame(frame);
+  }
+  hit.classList.add('qa-live'); say.classList.add('qa-live');
+  requestAnimationFrame(frame);
+  setInterval(function () { if (!calm) { hit.classList.add('qa-blinking'); setTimeout(function () { hit.classList.remove('qa-blinking'); }, 160); } }, 3800);
 })();

@@ -225,6 +225,26 @@ body.qa-open .mb{display:none}
 .plan.pop .go{background:var(--cy);color:var(--nv)}.plan.pop .go i{background:var(--nv);color:var(--cy)}
 .badge{position:absolute;top:-11px;right:14px;height:22px;padding:0 10px;border-radius:99px;background:#F5D547;color:var(--nv);font-weight:800;font-size:10px;letter-spacing:.1em;display:flex;align-items:center}
 @media(prefers-reduced-motion:reduce){.tags .tag-c,.pc .tag-c{opacity:1;transform:none;animation:none}}
+
+/* flying QikNet Assist */
+.qa-hit.qa-live{top:0;left:0;right:auto;bottom:auto;width:76px;height:76px;background:none;box-shadow:none;border-radius:0;animation:none;will-change:transform;transition:none}
+.qa-hit.qa-live:after{display:none}
+.qa-hit.qa-live img{width:76px;height:76px;border-radius:0;filter:drop-shadow(0 6px 14px rgba(0,0,0,.6)) drop-shadow(0 0 14px rgba(30,199,255,.45));animation:bob 2.6s ease-in-out infinite}
+.qa-blink{position:absolute;left:31%;top:38%;width:38%;height:17%;border-radius:40%;background:#0b1a24;opacity:0;pointer-events:none}
+.qa-blinking .qa-blink{opacity:1}
+.qa-jet{position:absolute;left:50%;bottom:-6px;width:26px;height:18px;margin-left:-13px;border-radius:50%;background:radial-gradient(closest-side,rgba(138,245,255,.95),rgba(30,199,255,.5) 55%,rgba(30,199,255,0));filter:blur(2px);animation:jet .35s ease-in-out infinite alternate;pointer-events:none}
+.qa-fly .qa-jet{height:30px;bottom:-16px}
+@keyframes jet{from{transform:scaleY(.75);opacity:.7}to{transform:scaleY(1.15);opacity:1}}
+@media(max-width:600px){.qa-hit.qa-live,.qa-hit.qa-live img{width:64px;height:64px}}
+.qa-say.qa-live{top:0;left:0;right:auto;bottom:auto;transform-origin:100% 50%;transition:opacity .25s;opacity:0;pointer-events:none;border-radius:18px 18px 4px 18px;max-width:min(240px,calc(100vw - 100px));white-space:normal}
+.qa-say.qa-live.on{opacity:1;pointer-events:auto}
+.qa-say.qa-live span{display:block;animation:none}
+@keyframes popin{from{transform:scale(.6);opacity:0}}
+.qa-say.qa-live.on span{animation:popin .45s cubic-bezier(.34,1.56,.64,1)}
+body.qa-open .qa-say{display:none}
+@media(prefers-reduced-motion:reduce){.qa-hit.qa-live img,.qa-jet{animation:none}}
+/* soften the outline words */
+.wm{filter:blur(1.6px)}
 </style>
 </head>
 <body>
