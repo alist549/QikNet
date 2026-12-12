@@ -28,7 +28,8 @@ a{color:inherit;text-decoration:none}
 .pill{display:inline-flex;align-items:center;height:30px;padding:0 14px;border-radius:99px;background:var(--cy);color:var(--nv);font-weight:700;font-size:12px;letter-spacing:.08em}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 26px;border-radius:99px;background:var(--cy);color:var(--nv);font-weight:700;font-size:16px;white-space:nowrap;transition:filter .15s,transform .15s}
 .btn:hover{filter:brightness(1.1)}.btn:active{transform:scale(.97)}
-.wm{position:absolute;left:0;right:0;text-align:center;font-family:"Inter Display";font-weight:800;line-height:1;letter-spacing:-.025em;color:transparent;-webkit-text-stroke:1.5px rgba(30,199,255,.38);white-space:nowrap;pointer-events:none;z-index:-1}
+.hw{position:relative;isolation:isolate;z-index:0}
+.wm{position:absolute;left:50%;top:50%;transform:translate(-50%,calc(-50% - .3em));text-align:center;font-family:"Inter Display";font-weight:800;line-height:1;letter-spacing:-.025em;color:transparent;-webkit-text-stroke:1.5px rgba(30,199,255,.38);white-space:nowrap;pointer-events:none;z-index:-1}
 .bar{background:var(--bar);border:1px solid var(--line);border-radius:24px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .lab{color:var(--gr);font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-top:6px}
 
@@ -44,8 +45,9 @@ header{position:absolute;top:0;left:0;right:0;z-index:10}
 .hero .ph{position:absolute;inset:0;z-index:-3;background:url(assets/img/street.webp) center 30%/cover no-repeat}
 .hero:before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(180deg,var(--bk) 0%,rgba(10,10,11,.75) 30%,rgba(10,10,11,.15) 55%,rgba(10,10,11,.2) 72%,var(--bk) 100%)}
 .hero .w{display:flex;flex-direction:column;align-items:center;text-align:center}
-.hero .wm{top:150px;font-size:clamp(120px,30vw,300px)}
-.hero h1{font-size:clamp(52px,14vw,112px);margin-top:26px}
+.hero .wm{font-size:clamp(120px,30vw,300px)}
+.hero h1{font-size:clamp(52px,14vw,112px)}
+.hero .hw{margin-top:26px}
 .hero .sub{color:var(--gr);font-size:clamp(17px,4.5vw,22px);margin-top:16px}
 .deal{margin-top:auto;width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px;text-align:left}
 .deal .p{font-size:clamp(46px,13vw,80px)}
@@ -58,7 +60,7 @@ header{position:absolute;top:0;left:0;right:0;z-index:10}
 .sec{position:relative;padding:72px 0}
 .sec h2{font-size:clamp(40px,10.5vw,72px)}
 .plans{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(90% 60% at 50% 100%,#001d44 0%,var(--bk) 70%)}
-.plans .wm{top:40px;font-size:clamp(110px,28vw,260px)}
+.plans .wm{left:0;transform:translateY(calc(-50% - .3em));font-size:clamp(110px,28vw,260px)}
 .list{margin-top:28px;padding:6px 0;max-width:720px}
 .row{display:flex;align-items:center;gap:16px;padding:16px 20px;border-top:1px solid var(--line);transition:background .15s}
 .row:first-child{border-top:0}
@@ -80,8 +82,9 @@ header{position:absolute;top:0;left:0;right:0;z-index:10}
 .pc{position:relative;isolation:isolate;overflow:hidden;scroll-snap-align:center;aspect-ratio:4/5.6;display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px 18px 18px;border-radius:28px;background:var(--bk);border:1px solid var(--line)}
 .pc .ph{position:absolute;inset:0;z-index:-3;background-size:cover;background-position:center 70%}
 .pc:before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(180deg,var(--bk) 0%,rgba(10,10,11,.55) 36%,rgba(10,10,11,0) 55%,rgba(10,10,11,.1) 70%,rgba(10,10,11,.9) 100%)}
-.pc .wm{top:64px;font-size:110px;-webkit-text-stroke-width:1px}
-.pc h3{font-size:clamp(34px,9.5vw,42px);margin-top:20px}
+.pc .wm{font-size:104px;-webkit-text-stroke-width:1px;transform:translate(-50%,calc(-50% - .24em))}
+.pc h3{font-size:clamp(34px,9.5vw,42px)}
+.pc .hw{margin-top:44px}
 .pc .bar{margin-top:auto;width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 14px 14px 18px;border-radius:20px;text-align:left}
 .pc .v{font-size:38px}
 .pc .v small{font-size:16px;color:var(--gr);letter-spacing:0;margin-left:2px}
@@ -135,10 +138,9 @@ footer .nums{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-fam
 <main>
 <section class="hero">
   <div class="ph"></div>
-  <div class="wm" aria-hidden="true">ONLINE</div>
   <div class="w">
     <span class="pill">QIKNET WI-FI</span>
-    <h1 class="d">Get online.<br><span class="c">In a minute.</span></h1>
+    <div class="hw"><div class="wm" aria-hidden="true">ONLINE</div><h1 class="d">Get online.<br><span class="c">In a minute.</span></h1></div>
     <p class="sub">Pay with EcoCash. Browse unlimited.</p>
     <div class="deal bar">
       <div><div class="d p">$0.25</div><div class="lab">2 hours Wi-Fi</div></div>
@@ -148,9 +150,8 @@ footer .nums{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-fam
 </section>
 
 <section class="sec plans" id="plans">
-  <div class="wm" aria-hidden="true">PLANS</div>
   <div class="w">
-    <h2 class="d">Pick a plan.<br><span class="c">Browse unlimited.</span></h2>
+    <div class="hw"><div class="wm" aria-hidden="true">PLANS</div><h2 class="d">Pick a plan.<br><span class="c">Browse unlimited.</span></h2></div>
     <div class="list bar">
       <a class="row" href="/buy"><span class="t">2 hours</span><span class="d v">$0.25</span><i><svg class="ico"><use href="#arr"/></svg></i></a>
       <a class="row" href="/buy"><span class="t">6 hours</span><span class="d v">$0.50</span><i><svg class="ico"><use href="#arr"/></svg></i></a>
@@ -165,23 +166,23 @@ footer .nums{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-fam
   <div class="w">
     <h2 class="d">Starlink.<br><span class="c">By QikNet.</span></h2>
     <div class="rail" id="rail">
-      <article class="pc"><div class="ph" style="background-image:url(assets/img/family.webp)"></div><div class="wm" aria-hidden="true">FAMILY</div>
-        <span class="pill" style="background:#F5D547">FESTIVE SEASON</span><h3 class="d">Together<br><span class="c">this Christmas.</span></h3>
+      <article class="pc"><div class="ph" style="background-image:url(assets/img/family.webp)"></div>
+        <span class="pill" style="background:#F5D547">FESTIVE SEASON</span><div class="hw"><div class="wm" aria-hidden="true">FAMILY</div><h3 class="d">Together<br><span class="c">this Christmas.</span></h3></div>
         <div class="bar"><div><div class="d v">$270</div><div class="lab">Mini kit + $50 install</div></div><a class="btn" href="https://wa.me/263777923102?text=Hi%20QikNet%2C%20I%27d%20like%20a%20Starlink%20Mini" target="_blank" rel="noopener"><svg class="ico"><use href="#msg"/></svg>Book</a></div></article>
-      <article class="pc"><div class="ph" style="background-image:url(assets/img/standard.webp)"></div><div class="wm" aria-hidden="true">HOME</div>
-        <span class="pill">NOW INSTALLING</span><h3 class="d">Built for home.<br><span class="c">Made to stream.</span></h3>
+      <article class="pc"><div class="ph" style="background-image:url(assets/img/standard.webp)"></div>
+        <span class="pill">NOW INSTALLING</span><div class="hw"><div class="wm" aria-hidden="true">HOME</div><h3 class="d">Built for home.<br><span class="c">Made to stream.</span></h3></div>
         <div class="bar"><div><div class="d v">$420</div><div class="lab">Standard kit + $50 install</div></div><a class="btn" href="https://wa.me/263777923102?text=Hi%20QikNet%2C%20I%27d%20like%20a%20Starlink%20Standard" target="_blank" rel="noopener"><svg class="ico"><use href="#msg"/></svg>Book</a></div></article>
-      <article class="pc"><div class="ph" style="background-image:url(assets/img/monthly.webp)"></div><div class="wm" aria-hidden="true">ONLINE</div>
-        <span class="pill">MONTHLY PLAN</span><h3 class="d">Stay online.<br><span class="c">All month long.</span></h3>
+      <article class="pc"><div class="ph" style="background-image:url(assets/img/monthly.webp)"></div>
+        <span class="pill">MONTHLY PLAN</span><div class="hw"><div class="wm" aria-hidden="true">ONLINE</div><h3 class="d">Stay online.<br><span class="c">All month long.</span></h3></div>
         <div class="bar"><div><div class="d v">$70<small>/mo</small></div><div class="lab">Starlink subscription</div></div><a class="btn" href="https://wa.me/263777923102?text=Hi%20QikNet%2C%20tell%20me%20about%20the%20Starlink%20monthly%20plan" target="_blank" rel="noopener"><svg class="ico"><use href="#msg"/></svg>Ask</a></div></article>
-      <article class="pc"><div class="ph" style="background-image:url(assets/img/hotspot.webp);background-position:center 40%"></div><div class="wm" aria-hidden="true">EARN</div>
-        <span class="pill">FOR BUSINESS</span><h3 class="d">Turn Wi-Fi<br><span class="c">into income.</span></h3>
+      <article class="pc"><div class="ph" style="background-image:url(assets/img/hotspot.webp);background-position:center 40%"></div>
+        <span class="pill">FOR BUSINESS</span><div class="hw"><div class="wm" aria-hidden="true">EARN</div><h3 class="d">Turn Wi-Fi<br><span class="c">into income.</span></h3></div>
         <div class="bar"><div><div class="d v">$1,100</div><div class="lab">Full hotspot setup</div></div><a class="btn" href="https://wa.me/263777923102?text=Hi%20QikNet%2C%20I%27m%20interested%20in%20a%20business%20Wi-Fi%20hotspot" target="_blank" rel="noopener"><svg class="ico"><use href="#msg"/></svg>Start</a></div></article>
-      <article class="pc"><div class="ph" style="background-image:url(assets/img/installer.webp);background-position:center 35%"></div><div class="wm" aria-hidden="true">SETUP</div>
-        <span class="pill">PRO INSTALLATION</span><h3 class="d">We install.<br><span class="c">You connect.</span></h3>
+      <article class="pc"><div class="ph" style="background-image:url(assets/img/installer.webp);background-position:center 35%"></div>
+        <span class="pill">PRO INSTALLATION</span><div class="hw"><div class="wm" aria-hidden="true">SETUP</div><h3 class="d">We install.<br><span class="c">You connect.</span></h3></div>
         <div class="bar"><div><div class="d v">$50</div><div class="lab">Tested before we leave</div></div><a class="btn" href="https://wa.me/263777923102?text=Hi%20QikNet%2C%20I%27d%20like%20to%20book%20a%20Starlink%20installation" target="_blank" rel="noopener"><svg class="ico"><use href="#msg"/></svg>Book</a></div></article>
-      <article class="pc"><div class="ph" style="background-image:url(assets/img/sofa.webp)"></div><div class="wm" aria-hidden="true">STREAM</div>
-        <span class="pill">KIT + INSTALL</span><h3 class="d">Fast internet.<br><span class="c">Done right.</span></h3>
+      <article class="pc"><div class="ph" style="background-image:url(assets/img/sofa.webp)"></div>
+        <span class="pill">KIT + INSTALL</span><div class="hw"><div class="wm" aria-hidden="true">STREAM</div><h3 class="d">Fast internet.<br><span class="c">Done right.</span></h3></div>
         <div class="bar"><div><div class="d v">$320</div><div class="lab">Starting price, installed</div></div><a class="btn" href="tel:+263777923102">Call us</a></div></article>
     </div>
     <div class="dots" id="dots" aria-hidden="true"><span class="on"></span><span></span><span></span><span></span><span></span><span></span></div>
