@@ -4,7 +4,7 @@ import { formatError } from "./shared.mjs";
 // Worker counts the time a voucher is actually in use: every blocker run (5 min)
 // adds the time since the last run to each voucher that has a device signed in
 // on the portal and connected to the Wi-Fi right now. Once a voucher reaches its
-// hours plus a grace period, it is disabled in Ruijie (staff can re-enable it in
+// hours plus 1 hour of grace, it is disabled in Ruijie (staff can re-enable it in
 // the console) and its devices are kicked off the portal.
 //
 // Time: only packages listed in USAGE_HOURS are metered (staff, vendor and
@@ -16,7 +16,7 @@ import { formatError } from "./shared.mjs";
 // The meter keeps minutes, MB and devices per voucher in state.usage.
 
 export const USAGE_RULES = {
-  graceMinutes: 30,
+  graceMinutes: 60,
   // Longest gap between runs counted as use; a longer gap (Worker or console
   // outage) is counted as one normal run so customers aren't charged for it.
   maxGapMinutes: 10,

@@ -18,18 +18,18 @@ test("only 2h, 6h and Full Day packages switched to a longer clock limit are met
   assert.equal(meteredHours(voucher({ disabled: true }), hours), null);
 });
 
-test("time is only counted while in use, and a used-up voucher is reported after hours + 30 min", () => {
+test("time is only counted while in use, and a used-up voucher is reported after hours + 1 hour grace", () => {
   const state = {};
   const vouchers = new Map([["abc123", voucher({ loginTime: Date.parse("2026-12-12T08:00:00Z") })]]);
   let t = Date.parse("2026-12-12T08:00:00Z");
   let usedUp = [];
-  // 30 five-minute runs in use = 2.5 hours = 2 hours + 30 min grace.
-  for (let run = 0; run < 30; run += 1) {
+  // 36 five-minute runs in use = 3 hours = 2 hours + 1 hour grace.
+  for (let run = 0; run < 36; run += 1) {
     t += 5 * 60_000;
     usedUp = meterUsage(state, { vouchers, seen: seenFor("abc123"), usageHours: hours, now: new Date(t) });
-    if (run < 29) assert.equal(usedUp.length, 0, `run ${run}`);
+    if (run < 35) assert.equal(usedUp.length, 0, `run ${run}`);
   }
-  assert.equal(state.usage.v.abc123.m, 150);
+  assert.equal(state.usage.v.abc123.m, 180);
   assert.equal(usedUp.length, 1);
   assert.equal(usedUp[0].code, "abc123");
 });
