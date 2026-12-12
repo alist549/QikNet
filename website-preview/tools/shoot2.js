@@ -1,0 +1,11 @@
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
+const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push(m.text()));
+await p.goto('http://localhost:4300/',{waitUntil:'networkidle'});await p.waitForTimeout(2500);
+await p.screenshot({path:'/tmp/shots/x-hero.png'});
+await p.evaluate(()=>document.querySelector('#starlink').scrollIntoView());await p.waitForTimeout(2200);
+await p.screenshot({path:'/tmp/shots/x-card.png'});
+await p.click('.qa-hit',{force:true});await p.waitForTimeout(900);
+await p.fill('.qa-form input','my voucher is not working');await p.press('.qa-form input','Enter');await p.waitForTimeout(900);
+await p.screenshot({path:'/tmp/shots/x-chat.png'});
+console.log('errors',errs);await b.close();})();

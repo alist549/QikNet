@@ -59,7 +59,7 @@ body>header{position:absolute;top:0;left:0;right:0;z-index:10}
 
 /* plans */
 .sec{position:relative;padding:72px 0}
-.sec h2{font-size:clamp(40px,10.5vw,72px)}
+.sec h2{font-size:clamp(36px,10vw,72px)}
 .plans{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(90% 60% at 50% 100%,#001d44 0%,var(--bk) 70%)}
 .plans .wm{left:0;transform:translateY(calc(-50% - .3em));font-size:clamp(110px,28vw,260px)}
 .list{margin-top:28px;padding:6px 0;max-width:720px}
@@ -70,23 +70,24 @@ body>header{position:absolute;top:0;left:0;right:0;z-index:10}
 .row .t span{display:inline-flex;margin-left:8px;vertical-align:2px;height:20px;padding:0 8px;border-radius:99px;background:var(--cy);color:var(--nv);font-size:10.5px;font-weight:700;letter-spacing:.08em;align-items:center}
 .row .v{font-size:40px}
 .row i{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--cy);color:var(--nv)}
-.steps{display:flex;gap:8px;margin-top:22px;max-width:720px}
-.steps div{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;white-space:nowrap;border-radius:99px;background:rgba(6,24,47,.9);border:1px solid var(--line);font-weight:600;font-size:13px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.steps div{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:14px 8px;border-radius:18px!important;border-radius:99px;background:rgba(6,24,47,.9);border:1px solid var(--line);font-weight:600;font-size:13px}
 .steps b{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--cy);color:var(--nv);font-size:13px}
 
 /* starlink posters */
 .sl h2{margin-bottom:28px}
 .rail{display:grid;grid-auto-flow:column;grid-auto-columns:86%;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 20px 8px;margin:0 -20px;scrollbar-width:none}
 .rail::-webkit-scrollbar{display:none}
-@media(min-width:640px){.rail{grid-auto-columns:46%}}
-@media(min-width:1040px){.rail{grid-auto-flow:row;grid-template-columns:repeat(3,1fr);overflow:visible;margin:0;padding:0;gap:18px}}
+@media(min-width:560px){.rail{grid-auto-columns:60%}}
+@media(min-width:1100px){.rail{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(min-width:760px){.rail{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;margin:0;padding:0;gap:18px}}
 .pc{position:relative;isolation:isolate;overflow:hidden;scroll-snap-align:center;aspect-ratio:4/5.6;display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px 18px 18px;border-radius:28px;background:var(--bk);border:1px solid var(--line)}
 .pc .ph{position:absolute;inset:0;z-index:-3;background-size:cover;background-position:center 70%}
 .pc:before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(180deg,var(--bk) 0%,rgba(10,10,11,.55) 36%,rgba(10,10,11,0) 55%,rgba(10,10,11,.1) 70%,rgba(10,10,11,.9) 100%)}
 .pc .wm{font-size:104px;-webkit-text-stroke-width:1px;transform:translate(-50%,calc(-50% - .24em))}
-.pc h3{font-size:clamp(34px,9.5vw,42px)}
+.pc h3{font-size:clamp(26px,min(9.5vw,3.4vw + 8px),42px)}
 .pc .hw{margin-top:44px}
-.pc .bar{margin-top:auto;width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 14px 14px 18px;border-radius:20px;text-align:left}
+.pc .bar{margin-top:auto;width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 14px 14px 18px;border-radius:20px;text-align:left}
 .pc .v{font-size:38px}
 .pc .v small{font-size:16px;color:var(--gr);letter-spacing:0;margin-left:2px}
 .pc .lab{font-size:10.5px;margin-top:5px}
@@ -94,7 +95,7 @@ body>header{position:absolute;top:0;left:0;right:0;z-index:10}
 .dots{display:flex;justify-content:center;gap:6px;margin-top:16px}
 .dots span{width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,.25);transition:width .2s}
 .dots span.on{width:20px;background:var(--cy)}
-@media(min-width:1040px){.dots{display:none}}
+@media(min-width:760px){.dots{display:none}}
 
 /* faq */
 .faq{display:grid;gap:10px;max-width:720px;margin-top:28px}
@@ -197,6 +198,33 @@ footer .nums{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-fam
 .qa-form button{height:46px;padding:0 18px;border:0;border-radius:14px;background:var(--cy);color:var(--nv);font:700 15px Inter,sans-serif;cursor:pointer}
 .mb{right:88px!important}
 body.qa-open .mb{display:none}
+
+/* inline poster tags (pop in, never overlap) */
+.tag-c{display:inline-flex;align-items:center;gap:9px;padding:6px 15px 6px 6px;border-radius:99px;background:rgba(6,24,47,.88);border:1px solid rgba(30,199,255,.35);font-weight:600;font-size:13.5px;white-space:nowrap;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.tag-c i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--cy);color:var(--nv)}
+.tag-c .ico{width:15px;height:15px}
+.tags{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:20px}
+.tags .tag-c{opacity:0;transform:scale(.6);animation:pop .55s cubic-bezier(.34,1.56,.64,1) forwards}
+.tags .tag-c:nth-child(1){animation-delay:.7s}.tags .tag-c:nth-child(2){animation-delay:.9s}
+.pc .tag-c{margin-top:auto;align-self:flex-start;opacity:0;transform:scale(.6);transform-origin:left center}
+.pc.in .tag-c{animation:pop .55s .35s cubic-bezier(.34,1.56,.64,1) forwards}
+.pc .bar{margin-top:10px!important}
+@keyframes pop{to{transform:scale(1);opacity:1}}
+/* plan cards (v1 layout, poster colours) */
+.plans-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:28px}
+@media(min-width:860px){.plans-g{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}}
+.plan{position:relative;display:flex;flex-direction:column;padding:18px 16px 16px;border-radius:22px;background:var(--bar);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:border-color .2s,transform .2s}
+.plan:hover{border-color:rgba(30,199,255,.6);transform:translateY(-3px)}
+.plan .dur{color:var(--cy);font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+.plan .price{font-size:clamp(44px,12vw,64px);margin:12px 0 16px}
+.plan .price sup{font-size:.42em;vertical-align:.95em;margin-right:2px;letter-spacing:0}
+.plan .go{margin-top:auto;display:flex;align-items:center;justify-content:space-between;height:42px;padding:0 5px 0 16px;border-radius:99px;background:rgba(255,255,255,.07);font-weight:600;font-size:14px}
+.plan .go i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--cy);color:var(--nv)}
+.plan .go .ico{width:18px;height:18px}
+.plan.pop{border-color:rgba(30,199,255,.7);box-shadow:0 0 0 1px rgba(30,199,255,.3),0 18px 50px rgba(30,199,255,.18)}
+.plan.pop .go{background:var(--cy);color:var(--nv)}.plan.pop .go i{background:var(--nv);color:var(--cy)}
+.badge{position:absolute;top:-11px;right:14px;height:22px;padding:0 10px;border-radius:99px;background:#F5D547;color:var(--nv);font-weight:800;font-size:10px;letter-spacing:.1em;display:flex;align-items:center}
+@media(prefers-reduced-motion:reduce){.tags .tag-c,.pc .tag-c{opacity:1;transform:none;animation:none}}
 </style>
 </head>
 <body>
@@ -222,12 +250,11 @@ body.qa-open .mb{display:none}
 <main>
 <section class="hero">
   <div class="ph"></div>
-  <svg class="arcs" style="top:56%" viewBox="0 0 220 110" aria-hidden="true"><path d="M10 100a100 100 0 0 1 200 0"/><path d="M40 100a70 70 0 0 1 140 0"/><path d="M70 100a40 40 0 0 1 80 0"/></svg>
-  <div aria-hidden="true"><div class="co lt" style="top:64%;left:16px;--lw:70px;--o:left"><span class="chip"><i><svg class="ico"><use href="#bolt"/></svg></i>Pay with EcoCash</span><svg class="ln" viewBox="0 0 70 46"><path d="M2 8 C 30 8, 50 20, 64 38"/><circle cx="64" cy="38" r="4"/></svg></div><div class="co rt" style="top:72%;right:16px;--lw:70px;--o:right;flex-direction:row-reverse"><span class="chip"><i><svg class="ico"><use href="#pin"/></svg></i>8 QikNet branches</span><svg class="ln" viewBox="0 0 70 46"><path d="M68 8 C 40 8, 20 20, 6 38"/><circle cx="6" cy="38" r="4"/></svg></div></div>
   <div class="w">
     <span class="pill rv">QIKNET WI-FI</span>
     <div class="hw rv" style="--d:.1s"><div class="wm" aria-hidden="true">ONLINE</div><h1 class="d">Get online.<br><span class="c">In a minute.</span></h1></div>
-    <p class="sub rv" style="--d:.2s">Pay with EcoCash. Browse unlimited.</p>
+    <p class="sub rv" style="--d:.2s">Unlimited browsing, from 25c.</p>
+    <div class="tags"><span class="tag-c"><i><svg class="ico"><use href="#bolt"/></svg></i>Pay with EcoCash</span><span class="tag-c"><i><svg class="ico"><use href="#pin"/></svg></i>8 branches</span></div>
     <div class="deal bar rv" style="--d:.35s">
       <div><div class="d p">$0.25</div><div class="lab">2 hours Wi-Fi</div></div>
       <div class="r"><a class="btn pulse" href="/buy">Buy voucher</a><small>Have one? <a href="/login">Log in</a></small></div>
@@ -238,11 +265,11 @@ body.qa-open .mb{display:none}
 <section class="sec plans" id="plans">
   <div class="w">
     <div class="hw rv"><div class="wm" aria-hidden="true">PLANS</div><h2 class="d">Pick a plan.<br><span class="c">Browse unlimited.</span></h2></div>
-    <div class="list bar rv" style="--d:.1s">
-      <a class="row" href="/buy"><span class="t">2 hours</span><span class="d v">$0.25</span><i><svg class="ico"><use href="#arr"/></svg></i></a>
-      <a class="row" href="/buy"><span class="t">6 hours</span><span class="d v">$0.50</span><i><svg class="ico"><use href="#arr"/></svg></i></a>
-      <a class="row" href="/buy"><span class="t">Full day<span>POPULAR</span></span><span class="d v c">$1</span><i><svg class="ico"><use href="#arr"/></svg></i></a>
-      <a class="row" href="/buy"><span class="t">7 days</span><span class="d v">$5</span><i><svg class="ico"><use href="#arr"/></svg></i></a>
+    <div class="plans-g rv" style="--d:.1s">
+      <a class="plan" href="/buy"><span class="dur">2 hours</span><span class="d price"><sup>$</sup>0.25</span><span class="go">Buy<i><svg class="ico"><use href="#arr"/></svg></i></span></a>
+      <a class="plan" href="/buy"><span class="dur">6 hours</span><span class="d price"><sup>$</sup>0.50</span><span class="go">Buy<i><svg class="ico"><use href="#arr"/></svg></i></span></a>
+      <a class="plan pop" href="/buy"><span class="badge">POPULAR</span><span class="dur">Full day</span><span class="d price"><sup>$</sup>1</span><span class="go">Buy<i><svg class="ico"><use href="#arr"/></svg></i></span></a>
+      <a class="plan" href="/buy"><span class="dur">7 days</span><span class="d price"><sup>$</sup>5</span><span class="go">Buy<i><svg class="ico"><use href="#arr"/></svg></i></span></a>
     </div>
     <div class="steps rv" style="--d:.2s"><div><b>1</b>Pick a plan</div><div><b>2</b>Pay EcoCash</div><div><b>3</b>Connect</div></div>
   </div>
@@ -254,27 +281,27 @@ body.qa-open .mb{display:none}
     <div class="rail" id="rail">
       <article class="pc rv"><div class="ph" style="background-image:url(assets/img/family.webp)"></div>
         <span class="pill" style="background:#F5D547">FESTIVE SEASON</span><div class="hw"><div class="wm" aria-hidden="true">FAMILY</div><h3 class="d">Together<br><span class="c">this Christmas.</span></h3></div>
-        <div aria-hidden="true"><div class="co lt" style="top:52%;left:16px;--lw:60px;--o:left"><span class="chip"><i><svg class="ico"><use href="#video"/></svg></i>Lag-free video calls</span><svg class="ln" viewBox="0 0 60 46"><path d="M2 8 C 30 8, 50 20, 54 38"/><circle cx="54" cy="38" r="4"/></svg></div></div>
+        <span class="tag-c"><i><svg class="ico"><use href="#video"/></svg></i>Lag-free video calls</span>
         <div class="bar"><div><div class="d v">$270</div><div class="lab">Mini kit + $50 install</div></div><a class="btn" href="https://wa.me/263777923102?text=Hi%20QikNet%2C%20I%27d%20like%20a%20Starlink%20Mini" target="_blank" rel="noopener"><svg class="ico"><use href="#msg"/></svg>Book</a></div></article>
       <article class="pc rv"><div class="ph" style="background-image:url(assets/img/standard.webp)"></div>
         <span class="pill">NOW INSTALLING</span><div class="hw"><div class="wm" aria-hidden="true">HOME</div><h3 class="d">Built for home.<br><span class="c">Made to stream.</span></h3></div>
-        <div aria-hidden="true"><div class="co rt" style="top:50%;right:16px;--lw:60px;--o:right;flex-direction:row-reverse"><span class="chip"><i><svg class="ico"><use href="#wifi"/></svg></i>Whole-house Wi-Fi</span><svg class="ln" viewBox="0 0 60 46"><path d="M58 8 C 30 8, 20 20, 6 38"/><circle cx="6" cy="38" r="4"/></svg></div></div>
+        <span class="tag-c"><i><svg class="ico"><use href="#wifi"/></svg></i>Whole-house Wi-Fi</span>
         <div class="bar"><div><div class="d v">$420</div><div class="lab">Standard kit + $50 install</div></div><a class="btn" href="https://wa.me/263777923102?text=Hi%20QikNet%2C%20I%27d%20like%20a%20Starlink%20Standard" target="_blank" rel="noopener"><svg class="ico"><use href="#msg"/></svg>Book</a></div></article>
       <article class="pc rv"><div class="ph" style="background-image:url(assets/img/monthly.webp)"></div>
         <span class="pill">MONTHLY PLAN</span><div class="hw"><div class="wm" aria-hidden="true">ONLINE</div><h3 class="d">Stay online.<br><span class="c">All month long.</span></h3></div>
-        <div aria-hidden="true"><div class="co lt" style="top:52%;left:16px;--lw:60px;--o:left"><span class="chip"><i><svg class="ico"><use href="#moon"/></svg></i>Online day and night</span><svg class="ln" viewBox="0 0 60 46"><path d="M2 8 C 30 8, 50 20, 54 38"/><circle cx="54" cy="38" r="4"/></svg></div></div>
+        <span class="tag-c"><i><svg class="ico"><use href="#moon"/></svg></i>Online day and night</span>
         <div class="bar"><div><div class="d v">$70<small>/mo</small></div><div class="lab">Starlink subscription</div></div><a class="btn" href="https://wa.me/263777923102?text=Hi%20QikNet%2C%20tell%20me%20about%20the%20Starlink%20monthly%20plan" target="_blank" rel="noopener"><svg class="ico"><use href="#msg"/></svg>Ask</a></div></article>
       <article class="pc rv"><div class="ph" style="background-image:url(assets/img/hotspot.webp);background-position:center 40%"></div>
         <span class="pill">FOR BUSINESS</span><div class="hw"><div class="wm" aria-hidden="true">EARN</div><h3 class="d">Turn Wi-Fi<br><span class="c">into income.</span></h3></div>
-        <div aria-hidden="true"><div class="co rt" style="top:50%;right:16px;--lw:60px;--o:right;flex-direction:row-reverse"><span class="chip"><i><svg class="ico"><use href="#ticket"/></svg></i>Sell vouchers daily</span><svg class="ln" viewBox="0 0 60 46"><path d="M58 8 C 30 8, 20 20, 6 38"/><circle cx="6" cy="38" r="4"/></svg></div></div>
+        <span class="tag-c"><i><svg class="ico"><use href="#ticket"/></svg></i>Sell vouchers daily</span>
         <div class="bar"><div><div class="d v">$1,100</div><div class="lab">Full hotspot setup</div></div><a class="btn" href="https://wa.me/263777923102?text=Hi%20QikNet%2C%20I%27m%20interested%20in%20a%20business%20Wi-Fi%20hotspot" target="_blank" rel="noopener"><svg class="ico"><use href="#msg"/></svg>Start</a></div></article>
       <article class="pc rv"><div class="ph" style="background-image:url(assets/img/installer.webp);background-position:center 35%"></div>
         <span class="pill">PRO INSTALLATION</span><div class="hw"><div class="wm" aria-hidden="true">SETUP</div><h3 class="d">We install.<br><span class="c">You connect.</span></h3></div>
-        <div aria-hidden="true"><div class="co lt" style="top:52%;left:16px;--lw:60px;--o:left"><span class="chip"><i><svg class="ico"><use href="#check"/></svg></i>Tested before we leave</span><svg class="ln" viewBox="0 0 60 46"><path d="M2 8 C 30 8, 50 20, 54 38"/><circle cx="54" cy="38" r="4"/></svg></div></div>
+        <span class="tag-c"><i><svg class="ico"><use href="#check"/></svg></i>Tested before we leave</span>
         <div class="bar"><div><div class="d v">$50</div><div class="lab">Tested before we leave</div></div><a class="btn" href="https://wa.me/263777923102?text=Hi%20QikNet%2C%20I%27d%20like%20to%20book%20a%20Starlink%20installation" target="_blank" rel="noopener"><svg class="ico"><use href="#msg"/></svg>Book</a></div></article>
       <article class="pc rv"><div class="ph" style="background-image:url(assets/img/sofa.webp)"></div>
         <span class="pill">KIT + INSTALL</span><div class="hw"><div class="wm" aria-hidden="true">STREAM</div><h3 class="d">Fast internet.<br><span class="c">Done right.</span></h3></div>
-        <div aria-hidden="true"><div class="co rt" style="top:50%;right:16px;--lw:60px;--o:right;flex-direction:row-reverse"><span class="chip"><i><svg class="ico"><use href="#tv"/></svg></i>Stream and game</span><svg class="ln" viewBox="0 0 60 46"><path d="M58 8 C 30 8, 20 20, 6 38"/><circle cx="6" cy="38" r="4"/></svg></div></div>
+        <span class="tag-c"><i><svg class="ico"><use href="#tv"/></svg></i>Stream and game</span>
         <div class="bar"><div><div class="d v">$320</div><div class="lab">Starting price, installed</div></div><a class="btn" href="tel:+263777923102">Call us</a></div></article>
     </div>
     <div class="dots" id="dots" aria-hidden="true"><span class="on"></span><span></span><span></span><span></span><span></span><span></span></div>
@@ -305,7 +332,7 @@ body.qa-open .mb{display:none}
 <script>
 (function(){
   var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.25});
-  document.querySelectorAll('.rv,.co').forEach(function(n){io.observe(n)});
+  document.querySelectorAll('.rv').forEach(function(n){io.observe(n)});
   var mb=document.getElementById('mb'),deal=document.querySelector('.deal');
   addEventListener('scroll',function(){mb.classList.toggle('on',deal.getBoundingClientRect().bottom<0)},{passive:true});
   var r=document.getElementById('rail'),d=document.getElementById('dots').children;
