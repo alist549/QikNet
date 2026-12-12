@@ -41,7 +41,14 @@ export function parseUsageHours(text = DEFAULT_USAGE_HOURS) {
   return hours;
 }
 
-// Hours of use a voucher is sold with, or null when its time isn't metered.
+// Hours of use a voucher is sold with (time is logged for these), or null.
+export function soldHours(voucher, usageHours) {
+  if (!voucher || voucher.disabled) return null;
+  return usageHours[String(voucher.pkg ?? "").toLowerCase()] ?? null;
+}
+
+// Hours of use after which a voucher is cut off, or null when its time is
+// only logged (its package still runs on the clock).
 export function meteredHours(voucher, usageHours) {
   if (!voucher || voucher.disabled) return null;
   const hours = usageHours[String(voucher.pkg ?? "").toLowerCase()];
@@ -79,7 +86,8 @@ export function meterUsage(state, { vouchers, seen, usageHours, now }) {
   const usedUp = [];
   for (const [code, observation] of seen) {
     const voucher = vouchers.get(code);
-    const hours = meteredHours(voucher, usageHours);
+    const hours = soldHours(voucher, usageHours);
+    const cutOffHours = meteredHours(voucher, usageHours);
     const cap = dataCapMb(voucher);
     if ((!hours && !cap) || usage.done[code]) continue;
     let entry = usage.v[code];
@@ -89,7 +97,7 @@ export function meterUsage(state, { vouchers, seen, usageHours, now }) {
       // clock limit to 1.5 days revives vouchers that had already run out;
       // they are ended the first time they are used.)
       usage.since ??= now.toISOString();
-      const seed = hours && voucher.loginTime && voucher.loginTime < Date.parse(usage.since) ? voucher.usedTime : 0;
+      const seed = cutOffHours && voucher.loginTime && voucher.loginTime < Date.parse(usage.since) ? voucher.usedTime : 0;
       entry = usage.v[code] = { m: seed, mb: 0, s: voucher.site, d: {} };
     }
     entry.h = hours ?? undefined;
@@ -109,7 +117,8 @@ export function meterUsage(state, { vouchers, seen, usageHours, now }) {
       entry.d[record.mac] = { b: record.bytes, t: record.connectedAt, site: record.site };
     }
     entry.at = now.toISOString();
-    const timeUp = hours && entry.m >= hours * 60 + USAGE_RULES.graceMinutes;
+    entry.s = voucher.site;
+    const timeUp = cutOffHours && entry.m >= cutOffHours * 60 + USAGE_RULES.graceMinutes;
     const dataUp = cap && entry.mb >= cap;
     if (timeUp || dataUp) usedUp.push({ code, voucher, entry, records: observation.records, reason: timeUp ? "time" : "data" });
   }

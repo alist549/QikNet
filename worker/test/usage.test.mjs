@@ -143,3 +143,14 @@ test("a connection is shared when another voucher signed in on it first", () => 
   assert.equal(seen.get("new222").records[0].sharedConnection, true);
   assert.equal(seen.get("own333").records[0].sharedConnection, false);
 });
+
+test("clock vouchers have their time logged but are never cut off for time", () => {
+  const state = {};
+  const vouchers = new Map([["clk111", voucher({ timePeriod: 120 })]]);
+  let usedUp = [];
+  for (let run = 1; run <= 40; run += 1) {
+    usedUp = meterUsage(state, { vouchers, seen: seenFor("clk111"), usageHours: hours, now: new Date(Date.parse("2026-12-12T08:00:00Z") + run * 5 * 60_000) });
+  }
+  assert.equal(state.usage.v.clk111.m, 200);
+  assert.equal(usedUp.length, 0);
+});
