@@ -2,6 +2,7 @@ import config from "../../config/sync.config.json" with { type: "json" };
 import { maskPhone, sendSmsCampaign } from "../../src/sms.mjs";
 import { RuijieConsole } from "./console.mjs";
 import { createBudget, formatError, log, parseBoolean, requiredEnv, splitList } from "./shared.mjs";
+import { payBack, trackOutages } from "./outage.mjs";
 import { DEFAULT_USAGE_HOURS, endUsedUp, meterUsage, parseUsageHours, usedUpExpiry } from "./usage.mjs";
 
 // Blocks devices that use the hotspot without paying, through the Ruijie web
@@ -109,6 +110,7 @@ export async function runBlocker(env, { live, fetchImpl = fetch, now = () => new
   const staffLimits = parseStaffLimits(env.BLOCKER_STAFF_LIMITS);
   const usageHours = parseUsageHours(env.USAGE_HOURS ?? DEFAULT_USAGE_HOURS);
   const meterLive = live && parseBoolean(env.USAGE_METER_LIVE, false);
+  const paybackLive = live && parseBoolean(env.USAGE_PAYBACK_LIVE, false);
 
   try {
     const ruijie = new RuijieConsole({
@@ -263,6 +265,11 @@ export async function runBlocker(env, { live, fetchImpl = fetch, now = () => new
     // 3. Usage-hour vouchers: count this run's use and end the used-up ones.
     const usedUp = meterUsage(state, { vouchers, seen, usageHours, now: startedAt });
     await endUsedUp(ruijie, usedUp, { state, live: meterLive, report, budget, now: startedAt });
+
+    // 4. Outage payback: clock vouchers used at a site whose AP is down move
+    // to usage-hour packages so the downtime isn't charged.
+    const pending = trackOutages(state, { sites, seen, now: startedAt });
+    if (pending.length) await payBack(ruijie, pending, { state, vouchers, live: paybackLive, report, budget, now: startedAt });
   } catch (error) {
     report.errors.push({ message: formatError(error) });
   }
@@ -271,6 +278,7 @@ export async function runBlocker(env, { live, fetchImpl = fetch, now = () => new
   state.day.blocked.push(...report.blocked.map(({ site, mac, reason, ssid }) => ({ site, mac, reason, ssid, at: report.checkedAt })));
   state.day.kicked = (state.day.kicked ?? 0) + report.kicked.filter((kick) => !kick.dryRun).length;
   state.day.usedUp = (state.day.usedUp ?? 0) + report.usedUp.filter((item) => !item.dryRun).length;
+  state.day.paidBack = (state.day.paidBack ?? 0) + (report.paidBack ?? []).filter((item) => !item.dryRun).length;
   state.day.runs += 1;
   if (report.errors.length) state.day.errors += report.errors.length;
 
@@ -309,6 +317,7 @@ export async function finishBlockerDay(env, { sendSms, fetchImpl = fetch, now = 
     ...(lines.length ? lines : ["No devices blocked."]),
     day.kicked ? `Expired vouchers kicked off the portal: ${day.kicked}` : null,
     day.usedUp ? `Vouchers used up and disabled: ${day.usedUp}` : null,
+    day.paidBack ? `Outage payback: ${day.paidBack} vouchers moved to usage hours` : null,
     day.errors ? `Errors during the day: ${day.errors}` : null,
     ...staffReportLines(state.staff),
     "Blocks last 30m, 1h, 2h, 4h, 6h, then 12h. Everyone is unblocked at midnight.",
@@ -701,6 +710,7 @@ function indexVoucher(index, voucher, site) {
     usedTime: Number(voucher.usedTime) || 0,
     loginTime: Number(voucher.loginTime) || null,
     disabled: Number(voucher.disableStatus) === 1,
+    raw: voucher,
   });
 }
 

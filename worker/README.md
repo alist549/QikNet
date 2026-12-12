@@ -102,6 +102,10 @@ The GitHub Actions workflows remain for manual runs only. Their schedules are of
 
 `src/usage.mjs` runs inside each blocker run. It also enforces each sold voucher's Ruijie data cap (13 GB on 2h, 16 GB on 6h and so on, Weekly included), which the APs don't enforce themselves: device data counters are added up per voucher, and a voucher over its cap is disabled and kicked the same way. Ruijie counts voucher time on the clock from first sign-in, so the Worker counts hours of use instead: each run adds the time since the last run to every voucher with a device signed in on the portal and connected right now. When a voucher reaches its hours (`USAGE_HOURS`: 2h = 2, 6h = 6, Full Day = 24) plus 1 hour of grace, it is disabled in the console (staff can re-enable it) and its devices are kicked off the portal. Weekly, staff, vendor and AgentUnlimited packages aren't metered. A package is only metered once its Ruijie clock limit is longer than its hours; the 2h, 6h and Full Day packages are set to 3 days as a safety net. `USAGE_METER_LIVE = "false"` makes it report only.
 
+## Outage payback
+
+`src/outage.mjs` runs in each blocker run. When a site's AP shows offline in Ruijie Cloud for two runs in a row (5-10 minutes), every 2h, 6h or Full Day clock voucher used at that site in the hour before is moved to the matching `QikNetUsage` package (3-day clock limit, metered by hours of use). Its meter starts at the clock minutes used before the outage, so the downtime isn't charged. Outages (start, end, minutes, vouchers paid back) are kept in KV `blocker-state.usage.outageLog`, and the midnight SMS counts paybacks. `USAGE_PAYBACK_LIVE = "false"` makes it report only.
+
 ## Non-payer blocker
 
 `src/blocker.mjs` runs every 5 minutes (`*/5 * * * *`), reusing its console session between runs. It signs in to the Ruijie web console (`src/console.mjs`, needs the `RUIJIE_WEB_USER` and `RUIJIE_WEB_PASSWORD` secrets) and, for each site:

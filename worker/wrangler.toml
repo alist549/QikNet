@@ -40,6 +40,9 @@ BLOCKER_LIVE = "true"
 USAGE_HOURS = "QikNetDailyVoucher2hrs=2, QikNetDailyVoucher6hrs=6, QikNetDailyVoucher=24, QikNetUsage2hrs=2, QikNetUsage6hrs=6, QikNetUsageDay=24"
 # "true" disables used-up vouchers and kicks their devices; "false" only reports.
 USAGE_METER_LIVE = "true"
+# Outage payback: when a site's AP is offline 2 runs in a row, clock vouchers
+# used there in the hour before move to QikNetUsage packages ("false" = report only).
+USAGE_PAYBACK_LIVE = "true"
 # One day-end report SMS at 00:00 Harare (no per-block SMS).
 BLOCKER_REPORT_SMS = "true"
 RUIJIE_API_BASE_URL = "https://cloud-eu.ruijienetworks.com"
