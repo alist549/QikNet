@@ -5,6 +5,7 @@ import { BLOCKER_DAY_REPORT_KEY, BLOCKER_STATE_KEY, finishBlockerDay, isHarareMi
 // cron constants live in shared.mjs.
 import config from "../../config/sync.config.json" with { type: "json" };
 import { SPEED_LOG_PREFIX, harareDate, runSpeedLog, summariseDay } from "./speed.mjs";
+import { LOOKUP_PATH, handleLookup } from "./lookup.mjs";
 import { BLOCKER_CRON, MONITOR_CRON, MONTHLY_SYNC_CRON, SPEED_CRON, SYNC_CRON, parseBoolean, splitList } from "./shared.mjs";
 
 export default {
@@ -52,7 +53,9 @@ export default {
   //   POST /run/blocker?live=false            (live=true needs BLOCKER_LIVE on)
   //   GET  /speed?date=YYYY-MM-DD[&raw=true]  (speed log: per-site summary, raw entries on request)
   //   POST /run/speed                         (one speed-log run now)
+  //   POST /public/voucher {code}             (no token: QikNet Assist voucher check, rate limited)
   async fetch(request, env) {
+    if (new URL(request.url).pathname === LOOKUP_PATH) return handleLookup(request, env);
     if (!env.MANUAL_RUN_TOKEN || !(await authorised(request, env.MANUAL_RUN_TOKEN))) {
       return json({ error: "Unauthorised." }, 401);
     }
