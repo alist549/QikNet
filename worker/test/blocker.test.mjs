@@ -99,8 +99,20 @@ test("kicks a sign-in still online an hour or more after its voucher expired", (
   assert.equal(shouldKick({ onlineStatus: 1 }, null, now), false);
 });
 
-test("blocks get longer for repeat offenders, up to 72 hours", () => {
-  assert.deepEqual([1, 2, 3, 4, 9].map(blockHours), [12, 24, 48, 72, 72]);
+test("blocks get longer for repeat offenders: 30 min up to 12 hours", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 9].map(blockHours), [0.5, 1, 2, 4, 6, 12, 12]);
+});
+
+test("midnight releases every block this job made and clears offence counts", async () => {
+  const { midnightRelease } = await import("../src/blocker.mjs");
+  const result = midnightRelease({
+    blocked: { "1:a": { groupId: 1, mac: "a" }, "1:b": { groupId: 1, mac: "b" } },
+    pendingRelease: [{ groupId: 1, mac: "a" }],
+    offences: { a: { count: 3 } },
+  });
+  assert.deepEqual(result.blocked, {});
+  assert.deepEqual(result.offences, {});
+  assert.deepEqual(result.pendingRelease.map((e) => e.mac).sort(), ["a", "b"]);
 });
 
 test("only blocks whose time is up are released", () => {

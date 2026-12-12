@@ -51,7 +51,7 @@ function fakeApis({ downProject, lowGroups = [], uploadsSettle = true } = {}) {
   for (const branch of enabled) {
     for (const label of Object.keys(config.voucherGroups)) {
       const low = lowGroups.some(([b, g]) => b === branch.qiknetName && g === label);
-      stock.set(`${branch.qiknetName}|${label}`, low ? 40 : 500);
+      stock.set(`${branch.qiknetName}|${label}`, low ? 40 : 1000);
     }
   }
 
@@ -293,9 +293,9 @@ test("live sync refills low groups, verifies stock and sends a refill SMS", asyn
   const report = await runSync(env, { dryRun: false, fetchImpl: apis.fetchImpl, settleDelayMs: 0 });
   assert.deepEqual(report.errors, []);
   assert.equal(report.status, "updated");
-  assert.deepEqual(apis.uploads.map((u) => u.count), [200, 200]);
+  assert.deepEqual(apis.uploads.map((u) => u.count), [960, 960]);
   assert.equal(apis.sms.length, 1);
-  assert.equal(apis.sms[0].message, "QikNet refill - Unit M: 2Hr 40>240; Week 40>240.");
+  assert.equal(apis.sms[0].message, "QikNet refill - Unit M: 2Hr 40>1000; Week 40>1000.");
   assert.ok(!JSON.stringify(report).includes("V1,"), "voucher codes are not stored in the report");
 });
 
@@ -317,6 +317,31 @@ test("a large refill is split across runs instead of exceeding the request limit
   }
   assert.equal(apis.uploads.length, lowGroups.length);
   console.log(`  ${lowGroups.length} low groups took ${runs} runs`);
+});
+
+test("the daily safety check leaves groups above 100 alone; the monthly run tops them up to 1000", async () => {
+  const apis = fakeApis({ lowGroups: [["Unit M", "2 Hours Voucher"]] });
+  const env = baseEnv();
+  const daily = await runSync(env, { dryRun: false, fetchImpl: apis.fetchImpl, settleDelayMs: 0, minimum: config.stockPolicy.emergencyBelow });
+  assert.equal(daily.actions.length, 1);
+  assert.equal(apis.uploads[0].count, 960);
+
+  const partly = fakeApis();
+  const quiet = await runSync(env, { dryRun: false, fetchImpl: partly.fetchImpl, settleDelayMs: 0, minimum: config.stockPolicy.emergencyBelow, sendHealthySms: false });
+  assert.equal(quiet.status, "healthy");
+  assert.equal(partly.sms.length, 0, "no SMS when nothing was topped up");
+});
+
+test("scheduled runs: the daily check is silent and skipped on the 1st", async () => {
+  const apis = fakeApis();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = apis.fetchImpl;
+  try {
+    await worker.scheduled({ cron: "30,38,46,54 3,15 * * *", scheduledTime: Date.UTC(2026, 11, 1, 3, 30) }, baseEnv({ SYNC_LIVE: "true" }));
+    assert.equal(apis.calls.length, 0, "daily check does nothing on the 1st");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
 
 test("healthy live sync sends the all-OK SMS only on the main run", async () => {
