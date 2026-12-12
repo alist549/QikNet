@@ -29,7 +29,7 @@ export const USAGE_RULES = {
   doneMemoryDays: 8,
 };
 
-export const DEFAULT_USAGE_HOURS = "QikNetDailyVoucher2hrs=2, QikNetDailyVoucher6hrs=6, QikNetDailyVoucher=24";
+export const DEFAULT_USAGE_HOURS = "QikNetDailyVoucher2hrs=2, QikNetDailyVoucher6hrs=6, QikNetDailyVoucher=24, QikNetUsage2hrs=2, QikNetUsage6hrs=6, QikNetUsageDay=24";
 
 // "QikNetDailyVoucher2hrs=2, ..." -> { qiknetdailyvoucher2hrs: 2, ... }
 export function parseUsageHours(text = DEFAULT_USAGE_HOURS) {

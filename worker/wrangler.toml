@@ -32,9 +32,12 @@ MONITOR_QUIET_HOURS = "22-7"
 MONITOR_SUMMARY_HOUR = "7"
 # Non-payer blocker: "true" adds MACs to the Wi-Fi blocklist; "false" only reports.
 BLOCKER_LIVE = "true"
-# Usage-hour vouchers: package=hours of use. Metered only once the Ruijie
-# package's clock limit is longer than these hours (set to 3 days, Dec 2026).
-USAGE_HOURS = "QikNetDailyVoucher2hrs=2, QikNetDailyVoucher6hrs=6, QikNetDailyVoucher=24"
+# Hours of use per package. Time is logged for all of these; a voucher is cut
+# off for time only when its Ruijie package's clock limit is longer than its
+# hours. Since 2026-12-12 sold packages run on the clock again; the QikNetUsage*
+# packages (3-day clock) hold vouchers that keep usage hours (customers who
+# bought on 11-12 Dec, and outage paybacks).
+USAGE_HOURS = "QikNetDailyVoucher2hrs=2, QikNetDailyVoucher6hrs=6, QikNetDailyVoucher=24, QikNetUsage2hrs=2, QikNetUsage6hrs=6, QikNetUsageDay=24"
 # "true" disables used-up vouchers and kicks their devices; "false" only reports.
 USAGE_METER_LIVE = "true"
 # One day-end report SMS at 00:00 Harare (no per-block SMS).
