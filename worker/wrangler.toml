@@ -1,0 +1,52 @@
+name = "qiknet-automation"
+main = "src/index.mjs"
+compatibility_date = "2026-10-01"
+
+# Station monitor every 30 minutes (:07, :37). Voucher safety check at 05:30 and 17:30
+# Africa/Harare (03:30 and 15:30 UTC) with follow-ups at :38, :46 and :54, only for
+# groups below 100. Monthly top-up to 1000 on the 1st, 05:00-06:56 Harare every 4 min.
+# Non-payer blocker every 5 minutes (BLOCKER_CRON). Speed log every 15 minutes (SPEED_CRON).
+# Keep these strings identical to MONITOR_CRON, SYNC_CRON, MONTHLY_SYNC_CRON, BLOCKER_CRON and SPEED_CRON in src/shared.mjs.
+[triggers]
+crons = ["7,37 * * * *", "30,38,46,54 3,15 * * *", "0-56/4 3,4 1 * *", "*/5 * * * *", "2,17,32,47 * * * *"]
+
+# Alert state and the latest run reports. Replace the id with the one printed by
+#   npx wrangler kv namespace create STATE
+[[kv_namespaces]]
+binding = "STATE"
+id = "8996ce5b02a94c9ba05d10d3d860f718"
+
+# Both start in safe mode. Flip to "true" after a successful test run.
+[vars]
+# Device limits for staff codes that differ from the default (code=limit, comma-separated).
+BLOCKER_STAFF_LIMITS = "Qiknetstaff=3"
+MONITOR_SEND_SMS = "true"
+SYNC_LIVE = "true"
+# Station alerts: a station must fail this many checks in a row before
+# a DOWN SMS (and pass this many before the BACK UP SMS). One of each per outage.
+# Checks run every 30 minutes (MONITOR_CRON), so 2 checks = 30 to 60 minutes.
+MONITOR_CONFIRM_CHECKS = "2"
+# Harare hours with no DOWN/BACK UP SMS ("" = none). Night events go in the summary.
+MONITOR_QUIET_HOURS = "22-7"
+# Harare hour of the daily SMS listing stations still down ("" = no summary).
+MONITOR_SUMMARY_HOUR = "7"
+# Non-payer blocker: "true" adds MACs to the Wi-Fi blocklist; "false" only reports.
+BLOCKER_LIVE = "true"
+# Hours of use per package. Time is logged for all of these; a voucher is cut
+# off for time only when its Ruijie package's clock limit is longer than its
+# hours. Since 2026-12-12 sold packages run on the clock again; the QikNetUsage*
+# packages (3-day clock) hold vouchers that keep usage hours (customers who
+# bought on 11-12 Dec, and outage paybacks).
+USAGE_HOURS = "QikNetDailyVoucher2hrs=2, QikNetDailyVoucher6hrs=6, QikNetDailyVoucher=24, QikNetUsage2hrs=2, QikNetUsage6hrs=6, QikNetUsageDay=24"
+# "true" disables used-up vouchers and kicks their devices; "false" only reports.
+USAGE_METER_LIVE = "true"
+# Outage payback: when a site's AP is offline 2 runs in a row, clock vouchers
+# used there in the hour before move to QikNetUsage packages ("false" = report only).
+USAGE_PAYBACK_LIVE = "true"
+# One day-end report SMS at 00:00 Harare (no per-block SMS).
+BLOCKER_REPORT_SMS = "true"
+RUIJIE_API_BASE_URL = "https://cloud-eu.ruijienetworks.com"
+QIKNET_API_BASE_URL = "https://qiknet-backend-164518585796.us-central1.run.app/api"
+
+[observability]
+enabled = true
