@@ -12,14 +12,19 @@ const REFILL_LABELS = {
   "Weekly Voucher": "Week",
 };
 
-// Port of src/sync.mjs (API path only). Each low voucher group is created in
+// Port of src/sync.mjs (API path only). Every voucher group below `minimum` is
+// topped up to exactly stockPolicy.target (1000). The monthly run on the 1st
+// uses minimum = target; the daily safety check uses stockPolicy.emergencyBelow.
+// Each low voucher group is created in
 // Ruijie and uploaded to QikNet before the next one starts, so a run that
 // stops early to stay within the free-plan request limit never leaves
 // generated vouchers behind. The next scheduled run continues the work.
 export async function runSync(env, {
   dryRun = true,
   branches = [],
-  sendHealthySms = true,
+  sendHealthySms = false,
+  sendRefillSms = true,
+  minimum = config.stockPolicy.target,
   fetchImpl = fetch,
   settleDelayMs = 30_000,
 } = {}) {
@@ -56,16 +61,16 @@ export async function runSync(env, {
   try {
     log(`Starting voucher sync (${dryRun ? "DRY RUN" : "LIVE"}).`);
     report.inventory = await qiknet.inventory();
-    const work = buildWorkList(report.inventory, selected, report);
+    report.minimum = minimum;
+    report.target = config.stockPolicy.target;
+    const work = buildWorkList(report.inventory, selected, report, minimum);
     log(`QikNet reported ${work.length} low voucher group(s).`);
 
     if (work.length === 0) {
       report.status = report.errors.length ? "completed-with-errors" : "healthy";
     } else {
       for (const [index, item] of work.entries()) {
-        const requestedCount = item.qiknetAvailable < config.stockPolicy.criticalBelow
-          ? config.stockPolicy.criticalBatchSize
-          : config.stockPolicy.batchSize;
+        const requestedCount = Math.max(0, item.target - item.qiknetAvailable);
         const uploadedBranches = new Set(report.actions.filter((a) => a.status === "uploaded").map((a) => a.branch));
         uploadedBranches.add(item.branch.qiknetName);
         const itemCost = ruijie.setupCost(item.ruijieGroup, item.branch.ruijieProject)
@@ -136,7 +141,7 @@ export async function runSync(env, {
   }
 
   if (!dryRun) {
-    const messages = buildRefillMessages(report);
+    const messages = sendRefillSms ? buildRefillMessages(report) : [];
     if (!messages.length && sendHealthySms && report.status === "healthy") {
       messages.push({ branch: "All branches", message: "QikNet: All stock levels are OK." });
     }
@@ -226,7 +231,8 @@ function createQikNetClient({ baseUrl, email, password, fetchImpl }) {
     if (!item.qiknetBranchCode) throw new Error(`QikNet branch code is missing for ${item.branch.qiknetName}.`);
     const result = await request(`/super/branches/${encodeURIComponent(item.qiknetBranchCode)}/inventory/text`, {
       method: "POST",
-      timeoutMs: 120_000,
+      // A 700-1000 code import takes 2+ minutes on QikNet's side (Dec 2026).
+      timeoutMs: 300_000,
       body: { voucherType: config.voucherGroups[item.qiknetGroup].qiknetType, voucherCodes: vouchers.join(",") },
     });
     const outcome = result.data && result.importedRows == null ? result.data : result;
@@ -240,7 +246,7 @@ function createQikNetClient({ baseUrl, email, password, fetchImpl }) {
   return { inventory, upload };
 }
 
-function buildWorkList(inventory, selected, report) {
+function buildWorkList(inventory, selected, report, minimum) {
   const work = [];
   for (const branch of config.branches) {
     if (!branch.enabled) continue;
@@ -251,7 +257,7 @@ function buildWorkList(inventory, selected, report) {
       continue;
     }
     for (const [qiknetGroup, state] of Object.entries(record.groups)) {
-      if (state.count < config.stockPolicy.minimum) {
+      if (state.count < minimum && state.count < config.stockPolicy.target) {
         work.push({
           branch,
           qiknetBranchCode: record.branchCode,

@@ -1,7 +1,9 @@
 import config from "../../config/sync.config.json" with { type: "json" };
 import { maskPhone, sendSmsCampaign } from "../../src/sms.mjs";
 import { RuijieConsole } from "./console.mjs";
-import { createBudget, formatError, log, requiredEnv, splitList } from "./shared.mjs";
+import { createBudget, formatError, log, parseBoolean, requiredEnv, splitList } from "./shared.mjs";
+import { payBack, trackOutages } from "./outage.mjs";
+import { DEFAULT_USAGE_HOURS, endUsedUp, meterUsage, parseUsageHours, usedUpExpiry } from "./usage.mjs";
 
 // Blocks devices that use the hotspot without paying, through the Ruijie web
 // console's per-site Wi-Fi blocklist. Runs every 5 minutes.
@@ -25,9 +27,12 @@ import { createBudget, formatError, log, requiredEnv, splitList } from "./shared
 // MAX_PASSWORD_DEVICES devices are allowed; newer extra devices are blocked.
 //
 // Every MAC this job blocks is recorded in KV with how many times it has been
-// blocked. The block is lifted after 12 hours the first time, 24 hours the
-// second, 48 hours the third and 72 hours from then on
-// Africa/Harare. MACs blocked by hand in the console are never touched.
+// blocked today. The block is lifted after 30 minutes the first time, then 1,
+// 2, 4, 6 and 12 hours. At 00:00 Africa/Harare every block this job made is
+// lifted and the counts start again. MACs blocked by hand in the console are
+// never touched.
+//
+// The same run meters usage-hour vouchers (usage.mjs).
 
 export const BLOCKER_STATE_KEY = "blocker-state";
 export const BLOCKER_REPORT_KEY = "last-blocker-report";
@@ -65,9 +70,12 @@ export const RULES = {
   // Most blocks added per site per run, heaviest users first.
   blocksPerSitePerRun: 12,
   portalSsidCacheHours: 6,
-  // How long a block lasts, by how many times the device has been blocked:
-  // 1st 12 h, 2nd 24 h, 3rd 48 h, 4th and later 72 h (the maximum).
-  blockHours: [12, 24, 48, 72],
+  // How long a block lasts, by how many times the device has been blocked
+  // today: 30 min, 1 h, 2 h, 4 h, 6 h, then 12 h. Everyone this job blocked is
+  // released at 00:00 Harare and the counts start again.
+  blockHours: [0.5, 1, 2, 4, 6, 12],
+  // Pages of 200 in-use vouchers read per site each run.
+  maxVoucherPages: 3,
   // A device's offence count is forgotten after this many days without one.
   offenceMemoryDays: 30,
   // Requests kept back from releases so blocking carries on while a big batch
@@ -90,6 +98,7 @@ export async function runBlocker(env, { live, fetchImpl = fetch, now = () => new
     live,
     released: [],
     kicked: [],
+    usedUp: [],
     blocked: [],
     wouldBlock: [],
     sites: [],
@@ -99,6 +108,9 @@ export async function runBlocker(env, { live, fetchImpl = fetch, now = () => new
   const state = (await env.STATE.get(BLOCKER_STATE_KEY, "json")) ?? emptyState();
   const allowList = new Set(splitList(env.BLOCKER_ALLOW_MACS).map(normaliseMac));
   const staffLimits = parseStaffLimits(env.BLOCKER_STAFF_LIMITS);
+  const usageHours = parseUsageHours(env.USAGE_HOURS ?? DEFAULT_USAGE_HOURS);
+  const meterLive = live && parseBoolean(env.USAGE_METER_LIVE, false);
+  const paybackLive = live && parseBoolean(env.USAGE_PAYBACK_LIVE, false);
 
   try {
     const ruijie = new RuijieConsole({
@@ -141,6 +153,12 @@ export async function runBlocker(env, { live, fetchImpl = fetch, now = () => new
     if (!state.offences) {
       const lastDay = await env.STATE.get(BLOCKER_DAY_REPORT_KEY, "json");
       state.offences = seedOffences([...(lastDay?.blocked ?? []), ...(state.day.blocked ?? [])]);
+    }
+    // Switch to the lighter scheme (Dec 2026): counts from the old 30-day
+    // record don't carry over.
+    if (state.blockScheme !== 2) {
+      state.offences = {};
+      state.blockScheme = 2;
     }
     for (const entry of Object.values(state.blocked ?? {})) {
       if (entry.releaseAt) continue;
@@ -190,14 +208,22 @@ export async function runBlocker(env, { live, fetchImpl = fetch, now = () => new
     // Vouchers work on every site, so in-use vouchers are read from all sites
     // (offline ones too) before any site is checked.
     const vouchers = await inUseVouchers(ruijie, sites);
+    // Vouchers this job disabled for being used up stopped being paid for
+    // then (their Ruijie expiry is still in the future).
+    for (const [code, voucher] of vouchers) {
+      const usedUpAt = voucher.disabled ? usedUpExpiry(state, code) : null;
+      if (usedUpAt) Object.assign(voucher, { expiry: usedUpAt, usedUp: true });
+    }
     pruneVoucherCache(state, startedAt);
+    // Vouchers with a device signed in and connected right now, for the usage meter.
+    const seen = new Map();
     for (const site of sites) {
       if (budget.remaining() < 5) {
         report.errors.push({ site: site.name, message: "Skipped: out of request budget for this run." });
         continue;
       }
       try {
-        const summary = await checkSite(ruijie, site, { state, allowList, vouchers, sites, staffLimits, now: startedAt });
+        const summary = await checkSite(ruijie, site, { state, allowList, vouchers, sites, staffLimits, seen, now: startedAt });
         report.sites.push(summary.site);
         await kickExpired(ruijie, summary.kicks, { live, report, budget });
         const targets = summary.targets;
@@ -235,6 +261,15 @@ export async function runBlocker(env, { live, fetchImpl = fetch, now = () => new
         report.errors.push({ site: site.name, message: formatError(error) });
       }
     }
+
+    // 3. Usage-hour vouchers: count this run's use and end the used-up ones.
+    const usedUp = meterUsage(state, { vouchers, seen, usageHours, now: startedAt });
+    await endUsedUp(ruijie, usedUp, { state, live: meterLive, report, budget, now: startedAt });
+
+    // 4. Outage payback: clock vouchers used at a site whose AP is down move
+    // to usage-hour packages so the downtime isn't charged.
+    const pending = trackOutages(state, { sites, seen, now: startedAt });
+    if (pending.length) await payBack(ruijie, pending, { state, vouchers, live: paybackLive, report, budget, now: startedAt });
   } catch (error) {
     report.errors.push({ message: formatError(error) });
   }
@@ -242,6 +277,8 @@ export async function runBlocker(env, { live, fetchImpl = fetch, now = () => new
   // Keep a running tally for the day-end report.
   state.day.blocked.push(...report.blocked.map(({ site, mac, reason, ssid }) => ({ site, mac, reason, ssid, at: report.checkedAt })));
   state.day.kicked = (state.day.kicked ?? 0) + report.kicked.filter((kick) => !kick.dryRun).length;
+  state.day.usedUp = (state.day.usedUp ?? 0) + report.usedUp.filter((item) => !item.dryRun).length;
+  state.day.paidBack = (state.day.paidBack ?? 0) + (report.paidBack ?? []).filter((item) => !item.dryRun).length;
   state.day.runs += 1;
   if (report.errors.length) state.day.errors += report.errors.length;
 
@@ -253,7 +290,7 @@ export async function runBlocker(env, { live, fetchImpl = fetch, now = () => new
   // report and the console session live inside the state record.
   state.lastReport = report;
   await env.STATE.put(BLOCKER_STATE_KEY, JSON.stringify(state));
-  log(`Blocker: ${report.kicked.length} kicked, ${report.blocked.length} blocked, ${report.wouldBlock.length} would block, ${report.released.length} released, ${report.errors.length} error(s), ${budget.used} requests.${errorSummary(report.errors)}`);
+  log(`Blocker: ${report.usedUp.length} voucher(s) used up, ${report.kicked.length} kicked, ${report.blocked.length} blocked, ${report.wouldBlock.length} would block, ${report.released.length} released, ${report.errors.length} error(s), ${budget.used} requests.${errorSummary(report.errors)}`);
   return report;
 }
 
@@ -279,9 +316,11 @@ export async function finishBlockerDay(env, { sendSms, fetchImpl = fetch, now = 
     `Non-paying devices blocked: ${day.blocked.length}`,
     ...(lines.length ? lines : ["No devices blocked."]),
     day.kicked ? `Expired vouchers kicked off the portal: ${day.kicked}` : null,
+    day.usedUp ? `Vouchers used up and disabled: ${day.usedUp}` : null,
+    day.paidBack ? `Outage payback: ${day.paidBack} vouchers moved to usage hours` : null,
     day.errors ? `Errors during the day: ${day.errors}` : null,
     ...staffReportLines(state.staff),
-    "Blocks last 12h, 24h, 48h, then 72h for repeat offenders.",
+    "Blocks last 30m, 1h, 2h, 4h, 6h, then 12h. Everyone is unblocked at midnight.",
   ].filter(Boolean).join("\n");
 
   if (sendSms) {
@@ -303,6 +342,11 @@ export async function finishBlockerDay(env, { sendSms, fetchImpl = fetch, now = 
       summary.sms = { status: "failed", message: formatError(error) };
     }
   }
+
+  // Midnight: everyone this job blocked is released and offence counts start
+  // again. Releases go out over the next runs as the request budget allows.
+  Object.assign(state, midnightRelease(state));
+  summary.releasedAtMidnight = state.pendingRelease.length;
 
   state.day = newDay(now());
   await env.STATE.put(BLOCKER_STATE_KEY, JSON.stringify(state));
@@ -399,7 +443,7 @@ export async function listSites(ruijie) {
   }));
 }
 
-async function checkSite(ruijie, site, { state, allowList, vouchers = new Map(), sites = [], staffLimits = {}, now }) {
+async function checkSite(ruijie, site, { state, allowList, vouchers = new Map(), sites = [], staffLimits = {}, seen = new Map(), now }) {
   const summary = { name: site.name, online: 0, paid: 0, unpaid: 0, toBlock: 0 };
   if (!site.online) return { site: { ...summary, skipped: "AP offline" }, targets: [] };
 
@@ -439,6 +483,7 @@ async function checkSite(ruijie, site, { state, allowList, vouchers = new Map(),
   // Devices online now whose recent voucher(s) are no longer active: look up
   // when the newest one expired, and keep them as customers inside the grace period.
   const onlineMacs = new Set(clients.map((client) => normaliseMac(client.mac)));
+  noteInUse(seen, site, records, new Map(clients.map((client) => [normaliseMac(client.mac), client])));
   const newestCode = new Map();
   for (const record of records) {
     const mac = normaliseMac(record.userMac);
@@ -463,7 +508,10 @@ async function checkSite(ruijie, site, { state, allowList, vouchers = new Map(),
     // A code that no site knows about (deleted, or never ours) is not a paid voucher.
     if (found.missing) continue;
     const expiry = found.expiry;
-    if (expiry == null || expiry > now.getTime() - RULES.expiryGraceHours * 3_600_000) paidMacs.add(mac);
+    // The 12-hour grace covers Ruijie's slow clock expiry. A voucher the meter
+    // ended for time or data used is over at once: its device is treated like
+    // any expired voucher (blocked only while it keeps pulling data).
+    if (!found.usedUp && (expiry == null || expiry > now.getTime() - RULES.expiryGraceHours * 3_600_000)) paidMacs.add(mac);
     if (shouldKick(record, expiry, now) && kicks.length < RULES.maxKicksPerSitePerRun) {
       kicks.push({ site: site.name, groupId: site.groupId, mac, code, expiredHoursAgo: Math.round(((now.getTime() - expiry) / 3_600_000) * 10) / 10, record });
     }
@@ -485,6 +533,41 @@ async function checkSite(ruijie, site, { state, allowList, vouchers = new Map(),
   const targets = [...decision.targets].sort((a, b) => b.usedMb - a.usedMb).slice(0, RULES.blocksPerSitePerRun);
   summary.toKick = kicks.length;
   return { site: summary, targets, kicks };
+}
+
+// A voucher is in use while one of its sign-ins is online on the portal and
+// that device is connected to this site's Wi-Fi right now.
+// Each sign-in carries its device's data counter for the current Wi-Fi
+// connection (bytes) and when that connection started.
+export function noteInUse(seen, site, records, clientsByMac) {
+  for (const record of records) {
+    if (Number(record.onlineStatus) !== 1 || String(record.authType ?? "15") !== "15") continue;
+    const client = clientsByMac.get(normaliseMac(record.userMac));
+    if (!client) continue;
+    const code = String(record.account ?? "").toLowerCase();
+    if (!code) continue;
+    const entry = seen.get(code) ?? { records: [] };
+    const mac = normaliseMac(record.userMac);
+    const connectedAt = Number(client.onlineTime ?? 0);
+    // Another voucher signed in on this same Wi-Fi connection before this one:
+    // the device's counter holds that voucher's data too.
+    const sharedConnection = records.some((other) =>
+      other !== record &&
+      normaliseMac(other.userMac) === mac &&
+      String(other.account ?? "").toLowerCase() !== code &&
+      Number(other.loginTimes) >= connectedAt &&
+      Number(other.loginTimes) < Number(record.loginTimes));
+    entry.records.push({
+      ...record,
+      sharedConnection,
+      groupId: site.groupId,
+      site: site.name,
+      mac,
+      bytes: Number(client.flowUpDown ?? 0),
+      connectedAt,
+    });
+    seen.set(code, entry);
+  }
 }
 
 // A sign-in should be kicked when the portal still shows it online although its
@@ -593,16 +676,19 @@ async function consoleVouchers(ruijie, groupId, querys) {
 
 // In-use (status 2) vouchers on every site: code -> { site, groupId, pkg,
 // expiry (ms or null), maxClients }. A site whose list can't be read is skipped.
+// The console returns at most 200 vouchers a page; `start` is an offset.
 async function inUseVouchers(ruijie, sites) {
   const index = new Map();
   for (const site of sites) {
-    let list;
     try {
-      list = await consoleVouchers(ruijie, site.groupId, { start: 0, pageSize: 1000, status: 2 });
+      for (let start = 0, page = 0; page < RULES.maxVoucherPages; page += 1, start += 200) {
+        const list = await consoleVouchers(ruijie, site.groupId, { start, pageSize: 200, status: 2 });
+        for (const voucher of list) indexVoucher(index, voucher, site);
+        if (list.length < 200) break;
+      }
     } catch {
       continue;
     }
-    for (const voucher of list) indexVoucher(index, voucher, site);
   }
   return index;
 }
@@ -618,6 +704,13 @@ function indexVoucher(index, voucher, site) {
     status: Number(voucher.status),
     expiry: expiry > 0 ? expiry : null,
     maxClients: Number(voucher.maxClients) || null,
+    quotaMb: Number(voucher.quota) || 0,
+    uuid: voucher.uuid,
+    timePeriod: Number(voucher.timePeriod) || 0,
+    usedTime: Number(voucher.usedTime) || 0,
+    loginTime: Number(voucher.loginTime) || null,
+    disabled: Number(voucher.disableStatus) === 1,
+    raw: voucher,
   });
 }
 
@@ -628,7 +721,7 @@ function indexVoucher(index, voucher, site) {
 export function isPaidRecord(record, vouchers, now) {
   if (String(record?.authType ?? "15") !== "15") return true;
   const voucher = vouchers.get(String(record?.account ?? "").toLowerCase());
-  if (!voucher || voucher.status !== 2) return false;
+  if (!voucher || voucher.status !== 2 || voucher.disabled) return false;
   return !(voucher.expiry && voucher.expiry <= now.getTime());
 }
 
@@ -639,7 +732,7 @@ export function isPaidRecord(record, vouchers, now) {
 async function findVoucher(ruijie, code, { site, sites, vouchers, state, now, search }) {
   const key = String(code ?? "").toLowerCase();
   const inUse = vouchers.get(key);
-  if (inUse) return { expiry: inUse.expiry };
+  if (inUse) return { expiry: inUse.expiry, usedUp: Boolean(inUse.usedUp) };
   const cache = (state.voucherCache ??= {});
   const cached = cache[key];
   if (cached && !cached.missing) return { expiry: cached.expiry };
@@ -804,6 +897,15 @@ export function seedOffences(records) {
 // Hours a block lasts for a device's nth offence.
 export function blockHours(count) {
   return RULES.blockHours[Math.min(Math.max(count, 1), RULES.blockHours.length) - 1];
+}
+
+// Moves every block this job made into the release queue and clears the
+// offence counts.
+export function midnightRelease(state) {
+  const pending = [...(state.pendingRelease ?? [])];
+  const queued = new Set(pending.map((entry) => `${entry.groupId}:${entry.mac}`));
+  for (const [key, entry] of Object.entries(state.blocked ?? {})) if (!queued.has(key)) pending.push(entry);
+  return { blocked: {}, pendingRelease: pending, offences: {} };
 }
 
 // Splits recorded blocks into those whose time is up and those that stay.
