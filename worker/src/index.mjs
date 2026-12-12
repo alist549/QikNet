@@ -4,7 +4,8 @@ import { BLOCKER_DAY_REPORT_KEY, BLOCKER_STATE_KEY, finishBlockerDay, isHarareMi
 // Every named export of this entry module must be a Workers handler, so the
 // cron constants live in shared.mjs.
 import config from "../../config/sync.config.json" with { type: "json" };
-import { BLOCKER_CRON, MONITOR_CRON, MONTHLY_SYNC_CRON, SYNC_CRON, parseBoolean, splitList } from "./shared.mjs";
+import { SPEED_LOG_PREFIX, harareDate, runSpeedLog, summariseDay } from "./speed.mjs";
+import { BLOCKER_CRON, MONITOR_CRON, MONTHLY_SYNC_CRON, SPEED_CRON, SYNC_CRON, parseBoolean, splitList } from "./shared.mjs";
 
 export default {
   async scheduled(event, env) {
@@ -35,6 +36,10 @@ export default {
       if (report.errors.length) throw new Error(`Blocker finished with ${report.errors.length} error(s).`);
       return;
     }
+    if (event.cron === SPEED_CRON) {
+      await runSpeedLog(env);
+      return;
+    }
     console.warn(`Unrecognised cron trigger: ${event.cron}`);
   },
 
@@ -45,6 +50,8 @@ export default {
   //   POST /run/sync?dry_run=false&confirm_live_upload=true[&send_sms=false][&minimum=100]
   //        (tops up every group below minimum, default the 1000 target, to 1000)
   //   POST /run/blocker?live=false            (live=true needs BLOCKER_LIVE on)
+  //   GET  /speed?date=YYYY-MM-DD[&raw=true]  (speed log: per-site summary, raw entries on request)
+  //   POST /run/speed                         (one speed-log run now)
   async fetch(request, env) {
     if (!env.MANUAL_RUN_TOKEN || !(await authorised(request, env.MANUAL_RUN_TOKEN))) {
       return json({ error: "Unauthorised." }, 401);
@@ -82,6 +89,19 @@ export default {
     if (request.method === "POST" && url.pathname === "/run/blocker") {
       const live = parseBoolean(url.searchParams.get("live"), false) && parseBoolean(env.BLOCKER_LIVE, false);
       return json(await runBlocker(env, { live }));
+    }
+
+    if (request.method === "GET" && url.pathname === "/speed") {
+      const date = url.searchParams.get("date") || harareDate(new Date());
+      const day = await env.STATE.get(SPEED_LOG_PREFIX + date, "json");
+      if (!day) return json({ error: `No speed log for ${date}.` }, 404);
+      const body = { date, checks: day.entries.length, summary: summariseDay(day), latest: day.entries.at(-1) };
+      if (parseBoolean(url.searchParams.get("raw"), false)) body.entries = day.entries;
+      return json(body);
+    }
+
+    if (request.method === "POST" && url.pathname === "/run/speed") {
+      return json(await runSpeedLog(env));
     }
 
     return json({ error: "Not found." }, 404);

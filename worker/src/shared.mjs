@@ -16,6 +16,8 @@ export const MONTHLY_SYNC_CRON = "0-56/4 3,4 1 * *";
 // Non-payer blocker every 5 minutes. The 22:00 UTC run (00:00 Africa/Harare)
 // first releases the day's blocks and sends the day-end report.
 export const BLOCKER_CRON = "*/5 * * * *";
+// Speed log every 15 minutes, off the blocker's 5-minute marks.
+export const SPEED_CRON = "2,17,32,47 * * * *";
 
 export function createBudget(limit = FREE_PLAN_SUBREQUESTS, fetchImpl = fetch) {
   let used = 0;
