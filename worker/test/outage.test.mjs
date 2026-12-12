@@ -30,11 +30,11 @@ test("a short blip is forgotten and the end of a real outage is logged", () => {
   assert.equal(state.usage.outageLog[0].minutes, 50);
 });
 
-test("only clock 2h, 6h and Full Day vouchers are paid back", () => {
+test("only clock 2h, 6h, Full Day and Weekly vouchers are moved", () => {
   assert.equal(paybackPackage({ pkg: "QikNetDailyVoucher2hrs" }), "QikNetUsage2hrs");
   assert.equal(paybackPackage({ pkg: "QikNetDailyVoucher" }), "QikNetUsageDay");
   assert.equal(paybackPackage({ pkg: "QikNetUsage6hrs" }), null);
-  assert.equal(paybackPackage({ pkg: "QikNetWeeklyVoucher" }), null);
+  assert.equal(paybackPackage({ pkg: "QikNetWeeklyVoucher" }), "QikNetUsageWeek");
   assert.equal(paybackPackage({ pkg: "STAFF" }), null);
   assert.equal(paybackPackage({ pkg: "QikNetDailyVoucher6hrs", disabled: true }), null);
 });
@@ -59,4 +59,29 @@ test("payback moves the voucher and starts its meter at the clock time used befo
   assert.equal(state.usage.v.aaa111.m, 45);
   assert.equal(report.paidBack.length, 1);
   assert.deepEqual(outage.waiting, []);
+});
+
+test("weekly vouchers get the outage's length added back and are ended after 7 days of clock minus outages", async () => {
+  const { meterUsage, parseUsageHours } = await import("../src/usage.mjs");
+  const calls = [];
+  const ruijie = { api: async (api) => { calls.push(api); return api.startsWith("/intl/usergroup") ? { code: 0, data: [{ id: 7, userGroupName: "QikNetUsageWeek", authProfileId: "w" }] } : { code: 0 }; } };
+  const state = {};
+  const unitL = (online) => ({ groupId: 5, name: "Unit L", online });
+  const login = at(0).getTime();
+  const weekly = { site: "Unit L", groupId: 5, pkg: "QikNetWeeklyVoucher", loginTime: login, raw: {} };
+  trackOutages(state, { sites: [unitL(true)], seen: seenAt(5, "wk1111"), now: at(60) });
+  trackOutages(state, { sites: [unitL(false)], seen: new Map(), now: at(65) });
+  const pending = trackOutages(state, { sites: [unitL(false)], seen: new Map(), now: at(70) });
+  await payBack(ruijie, pending, { state, vouchers: new Map([["wk1111", weekly]]), live: true, report: { errors: [] }, budget: { remaining: () => 40 }, now: at(70) });
+  assert.ok(calls.includes("/intlSamVoucher/voucher/update"));
+  trackOutages(state, { sites: [unitL(true)], seen: new Map(), now: at(180) }); // down 2 hours from 60 to 180
+  assert.equal(state.usage.v.wk1111.paused, 120);
+  const moved = new Map([["wk1111", { ...weekly, pkg: "QikNetUsageWeek", quotaMb: 30720 }]]);
+  const hours = parseUsageHours();
+  const seen = new Map([["wk1111", { records: [{ mac: "m", bytes: 0, connectedAt: 1, site: "Unit L" }] }]]);
+  // 7 days + 1 hour grace on the clock: still fine, because 2 hours were outage.
+  let usedUp = meterUsage(state, { vouchers: moved, seen, usageHours: hours, now: new Date(login + (7 * 24 * 60 + 61) * 60_000) });
+  assert.equal(usedUp.length, 0);
+  usedUp = meterUsage(state, { vouchers: moved, seen, usageHours: hours, now: new Date(login + (7 * 24 * 60 + 181) * 60_000) });
+  assert.deepEqual(usedUp.map((u) => u.reason), ["time"]);
 });

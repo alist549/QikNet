@@ -1,4 +1,5 @@
 import { formatError } from "./shared.mjs";
+import { WEEK_MINUTES, WEEK_PACKAGE } from "./outage.mjs";
 
 // Usage-hour vouchers. Ruijie only counts clock time from first sign-in, so the
 // Worker counts the time a voucher is actually in use: every blocker run (5 min)
@@ -89,7 +90,8 @@ export function meterUsage(state, { vouchers, seen, usageHours, now }) {
     const hours = soldHours(voucher, usageHours);
     const cutOffHours = meteredHours(voucher, usageHours);
     const cap = dataCapMb(voucher);
-    if ((!hours && !cap) || usage.done[code]) continue;
+    const weekly = Boolean(voucher && !voucher.disabled && WEEK_PACKAGE.test(voucher.pkg ?? ""));
+    if ((!hours && !cap && !weekly) || usage.done[code]) continue;
     let entry = usage.v[code];
     if (!entry) {
       // Vouchers signed in before metering started were sold on clock time:
@@ -118,12 +120,18 @@ export function meterUsage(state, { vouchers, seen, usageHours, now }) {
     }
     entry.at = now.toISOString();
     entry.s = voucher.site;
-    const timeUp = cutOffHours && entry.m >= cutOffHours * 60 + USAGE_RULES.graceMinutes;
+    // Weekly payback vouchers: 7 days on the clock, not counting outages.
+    const weekClock = weekly && voucher.loginTime ? (nowMs - voucher.loginTime) / 60_000 - (entry.paused ?? 0) : 0;
+    const timeUp = (cutOffHours && entry.m >= cutOffHours * 60 + USAGE_RULES.graceMinutes) || (weekly && weekClock >= WEEK_MINUTES + USAGE_RULES.graceMinutes);
     const dataUp = cap && entry.mb >= cap;
     if (timeUp || dataUp) usedUp.push({ code, voucher, entry, records: observation.records, reason: timeUp ? "time" : "data" });
   }
   const forgetBefore = nowMs - USAGE_RULES.forgetAfterHours * 3_600_000;
-  for (const [code, entry] of Object.entries(usage.v)) if (Date.parse(entry.at) < forgetBefore) delete usage.v[code];
+  // Weekly payback vouchers keep their outage time for the package's 14 days.
+  const forgetWeeklyBefore = nowMs - 15 * 86_400_000;
+  for (const [code, entry] of Object.entries(usage.v)) {
+    if (Date.parse(entry.at) < (entry.paused != null ? forgetWeeklyBefore : forgetBefore)) delete usage.v[code];
+  }
   const doneBefore = nowMs - USAGE_RULES.doneMemoryDays * 86_400_000;
   for (const [code, done] of Object.entries(usage.done)) if (Date.parse(done.at) < doneBefore) delete usage.done[code];
   return usedUp;

@@ -21,7 +21,14 @@ export const PAYBACK_PACKAGES = {
   qiknetdailyvoucher2hrs: "QikNetUsage2hrs",
   qiknetdailyvoucher6hrs: "QikNetUsage6hrs",
   qiknetdailyvoucher: "QikNetUsageDay",
+  qiknetweeklyvoucher: "QikNetUsageWeek",
 };
+
+// Weekly vouchers keep their 7 days on the clock, but outage time is added
+// back: QikNetUsageWeek has a 14-day clock limit and the meter ends the
+// voucher once 7 days of clock time, minus outages, have passed.
+export const WEEK_PACKAGE = /^qiknetusageweek$/i;
+export const WEEK_MINUTES = 7 * 24 * 60;
 
 // Keeps, per site, which vouchers were in use there recently, and tracks AP
 // outages. Returns the outages that were confirmed this run and still have
@@ -49,6 +56,12 @@ export function trackOutages(state, { sites, seen, now }) {
       for (const [code, at] of Object.entries(seenHere.codes)) if (Date.parse(at) < recentAfter) delete seenHere.codes[code];
       const outage = outages[key];
       if (outage) {
+        // Weekly vouchers paid back for this outage get its length added back.
+        const minutes = Math.round((now.getTime() - Date.parse(outage.since)) / 60_000);
+        for (const code of outage.weekly ?? []) {
+          const entry = usage.v[code];
+          if (entry) entry.paused = (entry.paused ?? 0) + minutes;
+        }
         if (outage.confirmed) {
           log.push({ site: site.name, since: outage.since, until: nowIso, minutes: Math.round((now.getTime() - Date.parse(outage.since)) / 60_000), paidBack: outage.paidBack ?? 0 });
         }
@@ -84,6 +97,11 @@ export async function payBack(ruijie, pending, { state, vouchers, live, report, 
     const still = [];
     for (const code of outage.waiting) {
       const voucher = vouchers.get(code);
+      // Already a payback weekly voucher: only this outage's time is added back.
+      if (voucher && !voucher.disabled && WEEK_PACKAGE.test(voucher.pkg ?? "")) {
+        outage.weekly = [...new Set([...(outage.weekly ?? []), code])];
+        continue;
+      }
       const target = paybackPackage(voucher);
       // Not a clock voucher any more (already usage hours, weekly, staff, used up or gone).
       if (!target || state.usage.done[code]) continue;
@@ -113,7 +131,13 @@ export async function payBack(ruijie, pending, { state, vouchers, live, report, 
       }
       // The meter carries on from the clock minutes used before the outage.
       const entry = (state.usage.v[code] ??= { m: 0, mb: 0, d: {}, s: voucher.site });
-      Object.assign(entry, { m: usedBeforeOutage, at: now.toISOString(), payback: { site: outage.site, at: now.toISOString() } });
+      Object.assign(entry, { at: now.toISOString(), payback: { site: outage.site, at: now.toISOString() } });
+      if (target === "QikNetUsageWeek") {
+        entry.paused = entry.paused ?? 0;
+        outage.weekly = [...new Set([...(outage.weekly ?? []), code])];
+      } else {
+        entry.m = usedBeforeOutage;
+      }
       outage.paidBack = (outage.paidBack ?? 0) + 1;
       results.push(item);
     }

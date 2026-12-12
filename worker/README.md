@@ -104,7 +104,7 @@ The GitHub Actions workflows remain for manual runs only. Their schedules are of
 
 ## Outage payback
 
-`src/outage.mjs` runs in each blocker run. When a site's AP shows offline in Ruijie Cloud for two runs in a row (5-10 minutes), every 2h, 6h or Full Day clock voucher used at that site in the hour before is moved to the matching `QikNetUsage` package (3-day clock limit, metered by hours of use). Its meter starts at the clock minutes used before the outage, so the downtime isn't charged. Outages (start, end, minutes, vouchers paid back) are kept in KV `blocker-state.usage.outageLog`, and the midnight SMS counts paybacks. `USAGE_PAYBACK_LIVE = "false"` makes it report only.
+`src/outage.mjs` runs in each blocker run. When a site's AP shows offline in Ruijie Cloud for two runs in a row (5-10 minutes), every 2h, 6h or Full Day clock voucher used at that site in the hour before is moved to the matching `QikNetUsage` package (3-day clock limit, metered by hours of use); its meter starts at the clock minutes used before the outage, so the downtime isn't charged. Weekly vouchers move to `QikNetUsageWeek` (14-day clock limit): each outage's length is added back, and the meter ends the voucher after 7 days of clock time minus outages (plus the hour of grace). Outages (start, end, minutes, vouchers paid back) are kept in KV `blocker-state.usage.outageLog`, and the midnight SMS counts paybacks. `USAGE_PAYBACK_LIVE = "false"` makes it report only.
 
 ## Non-payer blocker
 
