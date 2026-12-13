@@ -104,3 +104,13 @@ two headers (`x-qiknet-proxy-key`, `x-client-ip`) and CORS for `https://portal-e
   on privately. Keep it in the backend's environment settings only, never in page code or in git.
 - The API is read-only: it reuses the monitor's existing Ruijie session and cannot change, create or disable anything.
 - Answers are never cached (`cache-control: no-store`).
+
+## Hotspot pages: live since 13 Dec 2026
+
+The assistant is published on all 7 Ruijie hotspot login pages with:
+
+    window.QIKNET_ASSIST = { mode: "portal", face: "./img/assist.webp",
+      lookupUrl: "https://qiknet-wifi.web.app/api/public/voucher-check", resend: false };
+
+`resend: false` hides "Text me my code", because qiknet-wifi.web.app has no /api/public/code-resend route yet
+(a phone that is not logged in can only reach qiknet-wifi.web.app). Once that route exists, drop `resend: false`.

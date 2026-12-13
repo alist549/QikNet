@@ -11,6 +11,8 @@
   var face = CFG.face || 'brand/assist.webp';
   var LOOKUP = CFG.lookupUrl || window.QIKNET_LOOKUP_URL || SITE + '/public/voucher';
   var DEMO = !!CFG.demo;
+  // resend: false hides "Text me my code" where /public/code-resend can't be reached (for example a hotspot page before login).
+  var CAN_RESEND = CFG.resend !== false;
   var RESEND = CFG.resendUrl || window.QIKNET_RESEND_URL || LOOKUP.replace(/\/public\/voucher(-check)?$/, function (m, x) { return x ? '/public/code-resend' : '/public/code-resend'; });
   // Before login the hotspot only reaches the QikNet site, so WhatsApp links cannot open there: show phone numbers instead.
   var contact = function () {
@@ -35,9 +37,9 @@
     { k: [['check my voucher', 9], ['check voucher', 8], ['check time', 9], ['my voucher', 4], ['voucher usage', 8], ['how was', 3], ['used my', 5], ['history', 4], ['remaining', 6], ['time left', 8], ['data left', 8], ['balance', 6], ['how much data', 6], ['data used', 6], ['how long', 4]],
       r: function () { return askCode(['Sure. Type your voucher code and I will show the time and data used so far.']); } },
     { k: [["didn't go through", 9], ['didnt go through', 9], ['go through', 6], ['no code', 9], ['no voucher', 8], ['got no', 6], ['did not get', 8], ['didnt get', 8], ["didn't get", 8], ['not received', 8], ['paid but', 9], ['i paid', 6], ['deducted', 8], ['charged', 5], ['money gone', 8], ['refund', 6], ['took my money', 9]],
-      r: function () { return { t: ['Sorry about that. Three quick things:', '1. Open the Vouchers page again on the same phone. If the payment went through, your code shows there.', '2. If EcoCash is still asking, approve the prompt (or dial *151# and check pending approvals), then wait a minute.', '3. Or tap Text me my code. Give me the EcoCash number you paid with, the branch and roughly when, and I will text the code to that number.'], l: buy().concat(contact()), c: ['Text me my code', 'I lost my code'] }; } },
+      r: function () { return { t: ['Sorry about that. Three quick things:', '1. Open the Vouchers page again on the same phone. If the payment went through, your code shows there.', '2. If EcoCash is still asking, approve the prompt (or dial *151# and check pending approvals), then wait a minute.'].concat(CAN_RESEND ? ['3. Or tap Text me my code. Give me the EcoCash number you paid with, the branch and roughly when, and I will text the code to that number.'] : ['3. Still nothing? ' + team.charAt(0).toUpperCase() + team.slice(1) + ' with your EcoCash number and the time you paid.']), l: buy().concat(contact()), c: CAN_RESEND ? ['Text me my code', 'I lost my code'] : ['I lost my code'] }; } },
     { k: [['lost', 6], ['forgot', 6], ['forgotten', 6], ['deleted', 5], ['cant find', 6], ["can't find", 6], ['misplaced', 6], ['find my code', 9]],
-      r: function () { return { t: ['If you paid with EcoCash, open the Vouchers page on the phone you bought with. Your last receipt and code are kept there.', 'Paid with EcoCash? I can text your code to the number you paid with.', 'Bought from an agent? Ask them to look up the sale, or ' + team + ' with the branch and time you bought.'], l: buy().concat(contact()), c: ['Text me my code'] }; } },
+      r: function () { return { t: ['If you paid with EcoCash, open the Vouchers page on the phone you bought with. Your last receipt and code are kept there.'].concat(CAN_RESEND ? ['Paid with EcoCash? I can text your code to the number you paid with.'] : []).concat(['Bought from an agent? Ask them to look up the sale, or ' + team + ' with the branch and time you bought.']), l: buy().concat(contact()), c: CAN_RESEND ? ['Text me my code'] : [] }; } },
     { k: [['slow', 8], ['speed', 5], ['buffering', 8], ['lagging', 8], ['weak', 5], ['signal', 5], ['loading', 4], ['keeps dropping', 8], ['disconnecting', 8], ['disconnects', 8]],
       r: function () { return { t: ['A few things usually help:', '1. Move closer to the QikNet station. Walls and distance cut the speed.', '2. Turn Wi-Fi off and on, then log in again with the same code.', '3. Evenings are the busiest time, so big downloads go faster in the morning.', 'If it stays slow, type your voucher code and I will check it, or ' + team + '.'], l: contact(), c: ['Check time and data left'] }; } },
     { k: [['blocked', 9], ['block', 6], ['banned', 9], ['cant open anything', 6], ['no internet', 6], ['no access', 6]],
@@ -281,7 +283,7 @@
       var box_ = document.getElementById('voucher_code');
       if (box_) { box_.value = useCode; box_.dispatchEvent(new Event('input', { bubbles: true })); open(false); box_.focus(); return; }
     }
-    if (/^text me my code$/i.test(q)) { waitingCode = false; resend = { step: 'phone' }; reply({ t: ['I can text your code to the EcoCash number you paid with.', 'What is that number?'] }); return; }
+    if (/^text me my code$/i.test(q) && CAN_RESEND) { waitingCode = false; resend = { step: 'phone' }; reply({ t: ['I can text your code to the EcoCash number you paid with.', 'What is that number?'] }); return; }
     if (resendStep(q)) return;
     var code = codeIn(q); if (code) { lookup(code); return; }
     if (/^check another voucher$/i.test(q)) { waitingCode = true; reply({ t: ['Type the voucher code.'] }); return; }
