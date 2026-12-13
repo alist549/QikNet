@@ -113,7 +113,7 @@ export function planName(pkg) {
   return PLANS.find(([pattern]) => pattern.test(name))?.[1] ?? "Voucher";
 }
 
-export async function handleLookup(request, env, { fetchImpl = fetch, now = () => Date.now() } = {}) {
+export async function handleLookup(request, env, { fetchImpl = (...args) => fetch(...args), now = () => Date.now() } = {}) {
   const origin = allowedOrigin(request.headers.get("origin"));
   if (request.method === "OPTIONS") return respond({}, origin ? 204 : 403, origin);
   if (request.method !== "POST") return respond({ error: "Use POST." }, 405, origin);
@@ -161,7 +161,8 @@ export async function handleLookup(request, env, { fetchImpl = fetch, now = () =
       }
     }
     return respond({ found: false, code }, 200, origin);
-  } catch {
+  } catch (error) {
+    console.error("voucher check failed:", String(error?.message ?? error).slice(0, 200));
     return respond({ error: "unavailable", message: "Voucher check is not available right now. Please try again in a few minutes." }, 503, origin);
   }
 }
