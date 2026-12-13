@@ -96,20 +96,37 @@
   document.body.append(hit, say, box);
   var log = box.querySelector('.qa-log'), form = box.querySelector('form'), inp = box.querySelector('input');
 
-  function bubble(who, lines) {
+  // Bot messages type out like a live chat. Screen readers get each line once it is complete.
+  var calmType = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function typeOut(m, lines, done) {
+    var total = lines.join('').length, step = Math.max(1, Math.ceil(total / 110)), li = 0, ci = 0, p = null;
+    m.setAttribute('aria-busy', 'true');
+    (function tick() {
+      if (li >= lines.length) { m.removeAttribute('aria-busy'); if (done) done(); return; }
+      if (!p) { p = el('p'); m.append(p); }
+      ci = Math.min(lines[li].length, ci + step); p.textContent = lines[li].slice(0, ci);
+      if (ci >= lines[li].length) { li++; ci = 0; p = null; }
+      log.scrollTop = log.scrollHeight;
+      setTimeout(tick, ci === 0 ? 140 : 18);
+    })();
+  }
+  function bubble(who, lines, done, cls) {
     var row = el('div', 'qa-row qa-' + who);
     if (who === 'bot') { var f = el('img'); f.src = face; f.alt = ''; f.width = 28; f.height = 28; row.append(f); }
-    var m = el('div', 'qa-msg'); lines.forEach(function (t) { m.append(el('p', null, t)); });
-    row.append(m); log.append(row); return m;
+    var m = el('div', 'qa-msg' + (cls ? ' ' + cls : '')); row.append(m); log.append(row);
+    if (who === 'bot' && !calmType) typeOut(m, lines, function () { if (done) done(m); });
+    else { lines.forEach(function (t) { m.append(el('p', null, t)); }); if (done) done(m); }
+    return m;
   }
   function reply(a) {
     var typing = el('div', 'qa-row qa-bot qa-typing'); typing.innerHTML = '<img src="' + face + '" alt="" width="28" height="28"><div class="qa-msg"><span></span><span></span><span></span></div>';
     log.append(typing); log.scrollTop = log.scrollHeight;
     setTimeout(function () {
-      typing.remove(); var m = bubble('bot', a.t);
+      typing.remove(); bubble('bot', a.t, function (m) {
       if (a.l) { var lk = el('div', 'qa-links'); a.l.forEach(function (x) { if (!/^(https:\/\/|tel:|\/)/.test(x.href)) return; var e = el('a', null, x.label); e.href = x.href; if (!PORTAL && /^https/.test(x.href)) { e.target = '_blank'; e.rel = 'noopener'; } lk.append(e); }); m.append(lk); }
       if (a.c) { var ch = el('div', 'qa-chips'); a.c.forEach(function (c) { var b = el('button', null, c); b.type = 'button'; b.onclick = function () { ask(c); }; ch.append(b); }); log.append(ch); }
       log.scrollTop = log.scrollHeight;
+      });
     }, 550);
   }
   var fmtT = function (iso) { try { return new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Harare', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return iso; } };
@@ -129,10 +146,10 @@
     var S = {
       demo01: { plan: 'Full Day', branch: 'Unit N', status: 'active', firstUsed: iso(-310), endsAt: iso(1130), timeLimitMinutes: 1440, minutesSinceFirstUse: 310, minutesOnline: 262, dataUsedMb: 3180, dataCapMb: 20480, devicesNow: 1, maxDevices: 1, devices: [{ id: '•••• 5D1A' }], branchOnline: true },
       demo02: { plan: '6 Hours', branch: 'Unit N', status: 'finished', firstUsed: iso(-1500), endsAt: iso(-1140), timeLimitMinutes: 360, minutesSinceFirstUse: 360, minutesOnline: 341, dataUsedMb: 2240, dataCapMb: 16384, devicesNow: 0, maxDevices: 1, devices: [{ id: '•••• 9C40' }], branchOnline: true },
-      demo03: { plan: '2 Hours', branch: 'Unit N', status: 'used_up', firstUsed: iso(-95), endsAt: iso(25), timeLimitMinutes: 120, minutesSinceFirstUse: 95, minutesOnline: 88, dataUsedMb: 13312, dataCapMb: 13312, devicesNow: 0, maxDevices: 1, devices: [{ id: '•••• 77E2' }, { id: '•••• 0B19' }], branchOnline: true },
+      demo03: { plan: '2 Hours', branch: 'Unit N', status: 'used_up', firstUsed: iso(-95), endsAt: iso(25), timeLimitMinutes: 120, minutesSinceFirstUse: 95, minutesOnline: 88, dataUsedMb: 13312, dataCapMb: 13312, devicesNow: 0, maxDevices: 1, devices: [{ id: '•••• 77E2' }, { id: '•••• 0B19' }], endedReason: 'data', branchOnline: true },
       demo04: { plan: 'Full Day', branch: 'Unit N', status: 'unused', firstUsed: null, endsAt: null, timeLimitMinutes: 1440, minutesSinceFirstUse: 0, minutesOnline: null, dataUsedMb: 0, dataCapMb: 20480, devicesNow: 0, maxDevices: 1, devices: [], branchOnline: true }
     };
-    var d = S[code]; if (!d) return { found: false };
+    var d = S[code]; if (!d) return { found: false, demo: true };
     d.found = true; d.code = code; return d;
   }
   function fetchVoucher(code) {
@@ -150,7 +167,7 @@
       else out.push('It is active. If the internet stopped, turn Wi-Fi off and on and log in again with the same code.');
       if (left != null && left > 0) out.push('Time left: ' + fmtM(left) + (d.dataCapMb && d.dataUsedMb != null ? ' · Data left: ' + fmtMb(Math.max(0, d.dataCapMb - d.dataUsedMb)) : ''));
     }
-    else if (d.status === 'used_up') out.push(d.dataCapMb && d.dataUsedMb >= d.dataCapMb ? 'It reached its data limit of ' + fmtMb(d.dataCapMb) + ', so it was closed.' : 'It reached its limit, so it was closed.');
+    else if (d.status === 'used_up') out.push(d.endedReason === 'data' || (d.dataCapMb && d.dataUsedMb >= d.dataCapMb) ? 'It reached its data limit of ' + fmtMb(d.dataCapMb) + (d.endsAt ? ' on ' + fmtT(d.endsAt) : '') + ', so it was closed. A new voucher gets you back online.' : d.endedReason === 'time' ? 'It used all its hours online, so it was closed.' : 'It reached its limit, so it was closed.');
     else if (d.status === 'finished') out.push('Its time ended' + (d.endsAt ? ' on ' + fmtT(d.endsAt) : '') + '. The clock runs from the first login, even when you are offline.');
     else out.push('This voucher was switched off. Please ' + team + ' with the code so we can look into it.');
     if (d.branchOnline === false) out.push('Note: the ' + str(d.branch) + ' station is offline right now. We are working on it.');
@@ -173,13 +190,15 @@
         else if (d.firstUsed) lines.push('Time since first use: ' + fmtM(d.minutesSinceFirstUse) + (d.timeLimitMinutes ? ' of ' + fmtM(d.timeLimitMinutes) : ''));
         if (d.dataUsedMb != null) lines.push('Data used: ' + fmtMb(d.dataUsedMb) + (d.dataCapMb ? ' of ' + fmtMb(d.dataCapMb) : ''));
         if (d.devices && d.devices.length) lines.push('Device' + (d.devices.length > 1 ? 's' : '') + ': ' + d.devices.slice(0, 6).map(function (x) { return str(x.id, 12); }).join(', ') + (d.devicesNow ? ' (' + Number(d.devicesNow) + ' online now)' : ''));
+        else if (d.devicesUsed) lines.push('Devices used: ' + Number(d.devicesUsed));
         else if (d.status !== 'unused') lines.push('Devices: none recorded yet');
         if (DEMO) lines.push('Sample data for this preview.');
-        var m = bubble('bot', lines); m.classList.add('qa-card');
         var over = d.status === 'finished' || d.status === 'used_up';
         var chips = ['Check another voucher', 'Something looks wrong'];
         if (PORTAL && (d.status === 'unused' || d.status === 'active') && document.getElementById('voucher_code')) { useCode = code; chips.unshift('Use this code to log in'); }
-        reply({ t: diagnose(d), l: over ? buy() : null, c: chips });
+        bubble('bot', lines, function () { reply({ t: diagnose(d), l: over ? buy() : null, c: chips }); }, 'qa-card');
+      } else if (d.found === false && d.demo) {
+        reply({ t: ['This preview cannot reach the real voucher records yet, so it only knows the sample codes DEMO01, DEMO02, DEMO03 and DEMO04.', 'Real codes like ' + code.toUpperCase() + ' will work once the voucher check is switched on.'], c: ['Check another voucher'] });
       } else if (d.found === false) {
         reply({ t: ['I could not find voucher ' + code.toUpperCase() + '.', 'Check the letters and numbers (0 and O, 1 and l look alike) and try again, or ' + team + '.'], l: contact(), c: ['Check another voucher'] });
       } else if (d.error === 'busy') {

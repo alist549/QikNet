@@ -25,7 +25,7 @@ const BRANCH_NAMES = { Jambanja: "Unit M", Chikwanha: "Chikwana" };
 const CODE = /^[a-z0-9]{4,12}$/;
 const PER_IP = { limit: 6, windowMs: 60_000 };
 const GLOBAL = { limit: 120, windowMs: 60_000 };
-const ALLOWED_ORIGINS = [/^https:\/\/qiknet-wifi\.web\.app$/, /^https:\/\/qiknet-wifi\.firebaseapp\.com$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
+const ALLOWED_ORIGINS = [/^https:\/\/qiknet-wifi\.web\.app$/, /^https:\/\/qiknet-wifi\.firebaseapp\.com$/, /^https:\/\/portal-eu\.ruijienetworks\.com$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 
 const hits = new Map();
 let globalHits = [];
@@ -80,6 +80,10 @@ export function describeVoucher(code, voucher, site, entry, done, now = Date.now
   if (state === "active" && expiry && expiry <= now) state = "finished";
   if (Number(voucher.disableStatus) === 1) state = done ? "used_up" : "disabled";
   const devices = Object.entries(entry?.d ?? {}).map(([mac, device]) => ({ id: maskMac(mac), branch: device.site ?? null }));
+  // Once the meter closes a voucher it drops the live entry and keeps a summary in `done`: use that for finished vouchers.
+  const closedAt = state === "used_up" && done?.at ? Date.parse(done.at) || null : null;
+  const end = closedAt ?? expiry;
+  const usageHours = Number(entry?.h ?? done?.h) || null;
   const plan = planName(voucher.packageName);
   return {
     found: true,
@@ -88,11 +92,12 @@ export function describeVoucher(code, voucher, site, entry, done, now = Date.now
     plan,
     status: state,
     firstUsed: loginTime ? new Date(loginTime).toISOString() : null,
-    endsAt: state === "unused" ? null : expiry ? new Date(expiry).toISOString() : null,
-    timeLimitMinutes: Number(voucher.timePeriod) || null,
-    minutesSinceFirstUse: loginTime ? Math.max(0, Math.round(((expiry && expiry < now ? expiry : now) - loginTime) / 60_000)) : 0,
-    minutesOnline: entry?.h ? Math.round(entry.m) : null,
-    dataUsedMb: entry ? Math.round(entry.mb) : status === 1 ? 0 : null,
+    endsAt: state === "unused" ? null : end ? new Date(end).toISOString() : null,
+    timeLimitMinutes: usageHours ? usageHours * 60 : Number(voucher.timePeriod) || null,
+    minutesSinceFirstUse: loginTime ? Math.max(0, Math.round(((end && end < now ? end : now) - loginTime) / 60_000)) : 0,
+    minutesOnline: entry?.h ? Math.round(entry.m) : done?.m != null ? Math.round(done.m) : null,
+    dataUsedMb: entry ? Math.round(entry.mb) : done?.mb != null ? Math.round(done.mb) : status === 1 ? 0 : null,
+    devicesUsed: devices.length || Number(done?.devices) || 0,
     dataCapMb: Number(voucher.quota) || null,
     devicesNow: Number(voucher.currentClients) || 0,
     maxDevices: Number(voucher.maxClients) || null,

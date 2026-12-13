@@ -36,3 +36,18 @@ test("rejects other origins, bad bodies, and limits rate per IP", async () => {
   for (let i = 0; i < 8; i += 1) statuses.push((await handleLookup(req("https://qiknet-wifi.web.app", '{"code":"abc123"}', "3.3.3.3"), env)).status);
   assert.ok(statuses.includes(429));
 });
+
+test("closed vouchers use the meter summary", async () => {
+  const { describeVoucher } = await import("../src/lookup.mjs");
+  const login = Date.parse("2026-12-12T07:44:26Z");
+  const voucher = { status: 2, disableStatus: 1, loginTime: login, expiryTime: login + 4320 * 60000, timePeriod: 4320, quota: 20480, packageName: "QikNetUsageDay", maxClients: 1 };
+  const done = { at: "2026-12-12T10:45:28.200Z", reason: "data", m: 185, h: 24, mb: 24084, devices: 1 };
+  const out = describeVoucher("wx8jid", voucher, "Unit N", undefined, done, Date.parse("2026-12-13T01:00:00Z"));
+  assert.equal(out.status, "used_up");
+  assert.equal(out.endsAt, "2026-12-12T10:45:28.200Z");
+  assert.equal(out.dataUsedMb, 24084);
+  assert.equal(out.minutesOnline, 185);
+  assert.equal(out.timeLimitMinutes, 1440);
+  assert.equal(out.devicesUsed, 1);
+  assert.equal(out.endedReason, "data");
+});
