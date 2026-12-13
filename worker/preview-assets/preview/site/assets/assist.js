@@ -291,7 +291,7 @@
   var started = false;
   function open(o) {
     if (o) box.showModal(); else box.close();
-    hit.setAttribute('aria-expanded', String(o)); document.body.classList.toggle('qa-open', o); say.classList.remove('on');
+    hit.setAttribute('aria-expanded', String(o)); document.body.classList.toggle('qa-open', o); say.classList.remove('on'); if (typeof dockSize === 'function') dockSize();
     if (o && !started) { started = true; reply({ t: ["Hi, I'm QikNet Assist.", 'Ask about vouchers, EcoCash or Starlink, or type your voucher code and I will show how it was used.'].concat(DEMO ? ['Preview: voucher checks use sample data. Try DEMO01, DEMO02, DEMO03 or DEMO04.'] : []), c: START }); }
     if (o && matchMedia('(hover:hover)').matches) inp.focus({ preventScroll: true });
   }
@@ -330,6 +330,20 @@
     sat: '<path d="M4 20a16 16 0 0 1 16-16M8 20a12 12 0 0 1 12-12M12 20a8 8 0 0 1 8-8"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/>'
   };
+  // The help ticker is pinned to the bottom of the screen, so it is seen on first load on every page and screen size.
+  var dock = document.querySelector('.qa-help');
+  function dockSize() {
+    var h = dock && !document.body.classList.contains('qa-open') ? dock.offsetHeight : 0;
+    document.documentElement.style.setProperty('--qa-dock', h + 'px');
+    return h;
+  }
+  if (dock) {
+    var from = dock.parentNode;
+    dock.classList.add('qa-dock'); document.body.append(dock);
+    // Hide the box the bar came from when nothing else is left in it.
+    while (from && from !== document.body && [].every.call(from.children, function (c) { return c.hidden; })) { from.hidden = true; from = from.parentNode; }
+    addEventListener('resize', dockSize); setTimeout(dockSize, 0); setTimeout(dockSize, 600);
+  }
   document.querySelectorAll('.qa-ticker').forEach(function (tk) {
     var items = [].slice.call(tk.children);
     items.forEach(function (b) {
@@ -399,7 +413,8 @@
   }
 
   function size() { return innerWidth < 600 ? 64 : 76; }
-  function corner() { var z = size(); return { x: innerWidth - z - 12, y: innerHeight - z - 12, d: -1, b: 'left' }; }
+  function bottom() { return innerHeight - (dock && !box.open ? dock.offsetHeight : 0); }
+  function corner() { var z = size(); return { x: innerWidth - z - 12, y: bottom() - z - 12, d: -1, b: 'left' }; }
   function target() {
     var z = size(), best = -1, bestVis = 0;
     if (box.open || !DOCKED) return corner();
@@ -417,7 +432,7 @@
     if (d[1] === 'on-top') { x = Math.min(r.right - z * .6, innerWidth - z - 8); y = r.top - z * .72; }
     else if (d[1] === 'below') { x = Math.min(r.right, edge + z) - z; y = r.bottom + 10; }
     else { x = edge; y = r.top + (r.height - z) / 2; }
-    if (y < 84 || y > innerHeight - z - 16) {
+    if (y < 84 || y > bottom() - z - 16) {
       var fallback = corner();
       if (mobile.matches) {
         fallback.d = best;
@@ -442,7 +457,7 @@
     var sx, sy;
     if (bubble_ === 'above') { sx = pos.x + z - say.offsetWidth; sy = pos.y - say.offsetHeight - 6; }
     else { sx = pos.x - say.offsetWidth - 6; sy = pos.y + z * .45 - say.offsetHeight; }
-    say.style.transform = 'translate3d(' + Math.max(8, Math.min(innerWidth - say.offsetWidth - 8, sx)).toFixed(1) + 'px,' + Math.max(8, Math.min(innerHeight - say.offsetHeight - 8, sy)).toFixed(1) + 'px,0)';
+    say.style.transform = 'translate3d(' + Math.max(8, Math.min(innerWidth - say.offsetWidth - 8, sx)).toFixed(1) + 'px,' + Math.max(8, Math.min(bottom() - say.offsetHeight - 8, sy)).toFixed(1) + 'px,0)';
     if (far < 24 && t.d !== lastDock && !box.open) {
       lastDock = t.d; bubble_ = t.b;
       if (t.d >= 0 && (mobile.matches || !seen[t.d])) { seen[t.d] = 1; speak(DOCKS[t.d][3]); }

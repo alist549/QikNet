@@ -35,6 +35,9 @@ It is based on the `assets/assist.js` that is live today, so the look and the fl
    a small QikNet Assist robot sits on the left and lights up the next question, and the slide pauses on touch, hover or keyboard focus.
    Each button has `data-icon` (wifi, cash, clock, link, gauge, block, key, tag, star, pin, sat, chat); assist.js adds the icon and the robot.
    With reduced motion on, it is a plain row you can swipe.
+   assist.js pins this bar to the bottom of the screen on every page and screen size (so it is seen without scrolling),
+   adds matching bottom padding to the page, hides the bar while the chat is open, and hides the box it came from if that box is left empty.
+   It sets the CSS variable `--qa-dock` to the bar's height: use `bottom: calc(14px + var(--qa-dock, 0px))` on any other fixed bottom bar.
    The phone numbers stay reachable inside the chat ("Talk to a person").
 
 ## The question links on the website

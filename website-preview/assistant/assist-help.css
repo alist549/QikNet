@@ -28,3 +28,20 @@
   .qa-ticker-row{padding-left:54px}
   .qa-ticker button{min-height:42px;font-size:.84rem}
 }
+/* pinned to the bottom of the screen: seen on first load, on every page and screen size */
+.qa-help.qa-dock{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:center;gap:14px;width:auto;padding:6px max(16px,calc((100vw - 1200px)/2)) calc(6px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(6,20,42,.9),rgba(3,17,39,.97));border-top:1px solid rgba(30,199,255,.35);box-shadow:0 -10px 30px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.qa-dock .qa-help-head{flex:0 0 auto;display:grid;gap:2px}
+.qa-dock .qa-help-head strong{font-size:.95rem;white-space:nowrap}
+.qa-dock .qa-help-live{font-size:.72rem}
+.qa-dock .qa-ticker-row{flex:1 1 auto}
+.qa-dock .qa-ticker{padding:8px 0}
+.qa-dock .qa-ticker button{min-height:40px}
+body.qa-open .qa-help.qa-dock{display:none}
+body:has(.qa-dock){padding-bottom:var(--qa-dock,0px)}
+@media (max-width:640px){
+  .qa-help.qa-dock{display:grid;gap:0;padding:6px 10px calc(4px + env(safe-area-inset-bottom))}
+  .qa-dock .qa-help-head{display:flex;gap:8px}
+  .qa-dock .qa-help-head strong{font-size:.85rem}
+  .qa-dock .qa-ticker{padding:6px 0}
+  .qa-dock .qa-ticker button{min-height:38px;font-size:.82rem}
+}
