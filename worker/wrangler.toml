@@ -50,3 +50,7 @@ QIKNET_API_BASE_URL = "https://qiknet-backend-164518585796.us-central1.run.app/a
 
 [observability]
 enabled = true
+
+# Preview pages for QikNet Assist (read-only copies, served at /preview/site/ and /preview/portal/).
+[assets]
+directory = "./preview-assets"

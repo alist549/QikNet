@@ -1,0 +1,28 @@
+var LandObj = {
+  en_US: {
+    please_enter_account: "Please enter a username.",
+    please_enter_pwd: "Please enter a password.",
+    please_enter_access_code: "Please enter your voucher code.",
+    login: "Login",
+    accesscode: "Voucher",
+    password: "Password",
+    account: "Username",
+    or: "or",
+    one_click_login: "One-click Login",
+    account_login: "Account Login",
+    voucher_login: "Voucher Login",
+  },
+  es_ES: {
+    please_enter_account: "Introduzca el nombre de usuario.",
+    please_enter_pwd: "Introduzca la contraseña.",
+    please_enter_access_code: "Introduzca el código de su cupón.",
+    login: "Iniciar sesión",
+    accesscode: "Cupón",
+    password: "Contraseña",
+    account: "Cuenta",
+    or: "o",
+    one_click_login: "Un solo clic",
+    account_login: "Cuenta",
+    voucher_login: "Gutschein-Anmeldung",
+  },
+};

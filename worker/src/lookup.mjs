@@ -25,7 +25,7 @@ const BRANCH_NAMES = { Jambanja: "Unit M", Chikwanha: "Chikwana" };
 const CODE = /^[a-z0-9]{4,12}$/;
 const PER_IP = { limit: 6, windowMs: 60_000 };
 const GLOBAL = { limit: 120, windowMs: 60_000 };
-const ALLOWED_ORIGINS = [/^https:\/\/qiknet-wifi\.web\.app$/, /^https:\/\/qiknet-wifi\.firebaseapp\.com$/, /^https:\/\/portal-eu\.ruijienetworks\.com$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
+const ALLOWED_ORIGINS = [/^https:\/\/qiknet-wifi\.web\.app$/, /^https:\/\/qiknet-wifi\.firebaseapp\.com$/, /^https:\/\/portal-eu\.ruijienetworks\.com$/, /^https:\/\/qiknet-automation\.alistairpatsanza4\.workers\.dev$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 
 const hits = new Map();
 let globalHits = [];

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090c11">
+  <title>QikNet Assist preview: hotspot login page</title>
+  <meta name="claude:search" content="Preview of a QikNet Wi-Fi hotspot login page with the QikNet Assist help chat. Tap the robot to ask why a voucher is not working, what to do after paying with no code, or to check time and data left with a sample voucher code. Dark page with a voucher box and price cards. Voucher checks use sample data and login does not work here.">
+  <link rel="icon" href="./img/favicon.ico">
+  <link rel="stylesheet" href="./css/index.css?v=3f95e5124342">
+  <link rel="stylesheet" href="./css/assist.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <span class="wordmark">Qik<span>Net</span></span>
+      <span class="network-name">Wi-Fi</span>
+    </div>
+  </header>
+  <main class="scene" id="body_content">
+    <div class="wrap layout">
+      <div class="headline">
+        <h1>Unit N <em>Branch</em></h1>
+        <p id="branch_voucher_copy"><span class="branch-voucher-text">Vouchers @paMr Chigayo Ecocash Booth.</span></p>
+      </div>
+      <section class="auth-card" aria-labelledby="login-title">
+        <div class="login-form-wrapper">
+          <h2 class="login-form-title" id="login-title">Voucher Login</h2>
+          <p id="login_help_text">Enter your voucher code to continue to the internet.</p>
+          <label class="login-item login-item-voucher" for="voucher_code">
+            <span class="sr-only" data-i18n="accesscode">Voucher</span>
+            <input id="voucher_code" placeholder="Voucher" data-i18n-placeholder="accesscode" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="go" aria-describedby="login_msg">
+          </label>
+          <label class="login-item login-item-fixaccount hide" for="account_input">
+            <span data-i18n="account">Username</span>
+            <input id="account_input" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+          </label>
+          <label class="login-item login-item-fixaccount hide" for="account_password">
+            <span data-i18n="password">Password</span>
+            <input id="account_password" type="password" autocomplete="current-password" enterkeyhint="go">
+          </label>
+        </div>
+        <p id="login_msg" role="status" aria-live="polite"></p>
+        <button class="action primary" id="login_btn" disabled type="button" onclick="return IndexObj.onLogin();" aria-busy="false">
+          <span class="btn-spinner" aria-hidden="true"></span><span class="btn-label">Login</span><span class="arrow" aria-hidden="true">→</span>
+        </button>
+        <div class="other-btn-wrapper">
+          <div id="login_split_line" class="hide"><span data-i18n="or">or</span></div>
+          <button class="action secondary login-item login-item-pass hide" type="button" onclick="IndexObj.changeLoginOption('pass')" data-i18n="one_click_login"></button>
+          <button class="action secondary login-item login-item-fixaccount hide" type="button" onclick="IndexObj.changeLoginOption('fixaccount')" data-i18n="account_login"></button>
+          <button class="action secondary login-item login-item-voucher hide" type="button" onclick="IndexObj.changeLoginOption('voucher')" data-i18n="voucher_login"></button>
+        </div>
+        <div class="purchase">
+          <a id="ecocash_btn" class="action pay-ecocash" href="https://qiknet-wifi.web.app/buy" aria-busy="false">
+            <span class="btn-spinner" aria-hidden="true"></span>
+            <span class="btn-label">Buy voucher with <b class="ecocash">Eco<span>Cash</span></b></span>
+            <svg class="purchase-arrow" aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c52236" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+          </a>
+        </div>
+      </section>
+      <section class="plans" aria-label="Hotspot voucher prices">
+        <h2>Pricing</h2>
+        <div id="brand_pricing" class="prices"></div>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap footer-inner"><strong>Stay connected and save</strong>
+      <details class="support-call">
+        <summary class="action secondary">Call support</summary>
+        <div class="support-numbers">
+          <a href="tel:+263777923102">0777 923 102</a>
+          <a href="tel:+263785076944">0785 076 944</a>
+        </div>
+      </details></div>
+  </footer>
+  <script src="./js/language.js?v=0d8ce6cd8bed"></script>
+  <script src="./js/i18n/i18n.js?v=1120771953f3"></script>
+  <script src="./js/index.js?v=011fe31dd690"></script>
+  <script src="./loadConfig.json"></script>
+  <script src="./js/seasons.js?v=cc06d707de87"></script>
+  <script>window.QIKNET_ASSIST={mode:"portal",face:"./img/assist.webp",lookupUrl:"/public/voucher"};</script>
+  <script src="./js/assist.js" defer></script>
+</body>
+</html>
