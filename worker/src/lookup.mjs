@@ -21,6 +21,7 @@ import { BLOCKER_STATE_KEY } from "./blocker.mjs";
 // - CORS only for the QikNet site and local previews; responses are not cached.
 
 export const LOOKUP_PATH = "/public/voucher";
+const BRANCH_NAMES = { Jambanja: "Unit M", Chikwanha: "Chikwana" };
 const CODE = /^[a-z0-9]{4,12}$/;
 const PER_IP = { limit: 6, windowMs: 60_000 };
 const GLOBAL = { limit: 120, windowMs: 60_000 };
@@ -113,7 +114,12 @@ export async function handleLookup(request, env, { fetchImpl = fetch, now = () =
   if (request.method !== "POST") return respond({ error: "Use POST." }, 405, origin);
   if (request.headers.get("origin") && !origin) return respond({ error: "Not allowed." }, 403, null);
 
-  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  // When the website's backend forwards a check, every request arrives from that one server. A proxy that
+  // proves itself with the shared key may pass the customer's own address so the per-person limit still works.
+  const proxyKey = request.headers.get("x-qiknet-proxy-key");
+  const trustedProxy = Boolean(env.LOOKUP_PROXY_KEY) && proxyKey === env.LOOKUP_PROXY_KEY;
+  const forwarded = trustedProxy ? (request.headers.get("x-client-ip") ?? "").trim().slice(0, 64) : "";
+  const ip = forwarded || (request.headers.get("cf-connecting-ip") ?? "unknown");
   if (env.LOOKUP_LIMIT?.limit) {
     const { success } = await env.LOOKUP_LIMIT.limit({ key: ip });
     if (!success) return respond({ error: "busy", message: "Too many checks. Please wait a minute and try again." }, 429, origin);
@@ -143,7 +149,11 @@ export async function handleLookup(request, env, { fetchImpl = fetch, now = () =
     for (const site of sites) {
       const result = await ruijie.api(`/intlSamVoucher/getList/${encodeURIComponent(ruijie.user)}/${encodeURIComponent(site.groupId)}`, { querys: { start: 0, pageSize: 10, name: code } });
       const voucher = result?.voucherData?.list?.find((item) => String(item.voucherCode).toLowerCase() === code);
-      if (voucher) return respond(describeVoucher(code, voucher, site.name, entry, state.usage?.done?.[code], now()), 200, origin);
+      if (voucher) {
+        // Customers know the branches by the names on the website, and whether the station is up explains most "not working" cases.
+        const answer = describeVoucher(code, voucher, BRANCH_NAMES[site.name] ?? site.name, entry, state.usage?.done?.[code], now());
+        return respond({ ...answer, branchOnline: typeof site.online === "boolean" ? site.online : null }, 200, origin);
+      }
     }
     return respond({ found: false, code }, 200, origin);
   } catch {

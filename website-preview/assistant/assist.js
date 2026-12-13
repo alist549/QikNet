@@ -1,0 +1,311 @@
+/* QikNet Assist v2 for qiknet-wifi.web.app and the hotspot login (captive portal) pages.
+   Rule-based: fixed answers chosen by keywords. There is no AI model behind it, so there
+   is no prompt to inject. The only network call is the voucher check (one code at a time).
+   Options (all optional), set before this script loads:
+     window.QIKNET_ASSIST = { mode: 'site' | 'portal', siteUrl, lookupUrl, face, demo } */
+(function () {
+  var CFG = window.QIKNET_ASSIST || {};
+  var PORTAL = CFG.mode === 'portal';
+  var SITE = (CFG.siteUrl || (PORTAL ? 'https://qiknet-wifi.web.app' : '')).replace(/\/$/, '');
+  var WA = 'https://wa.me/263777923102', WA2 = 'https://wa.me/263785076944';
+  var face = CFG.face || 'brand/assist.webp';
+  var LOOKUP = CFG.lookupUrl || window.QIKNET_LOOKUP_URL || SITE + '/public/voucher';
+  var DEMO = !!CFG.demo;
+  // Before login the hotspot only reaches the QikNet site, so WhatsApp links cannot open there: show phone numbers instead.
+  var contact = function () {
+    return PORTAL ? [{ label: 'Call 0777 923 102', href: 'tel:+263777923102' }, { label: 'Call 0785 076 944', href: 'tel:+263785076944' }]
+      : [{ label: 'WhatsApp +263 77 792 3102', href: WA }, { label: 'WhatsApp +263 78 507 6944', href: WA2 }];
+  };
+  var team = PORTAL ? 'call us' : 'WhatsApp us';
+  // On the hotspot page the EcoCash button already carries the station and session, so reuse its link.
+  var buyHref = function () { var b = document.getElementById('ecocash_btn'); return (b && b.href) || SITE + '/buy'; };
+  var buy = function () { return [{ label: PORTAL ? 'Buy with EcoCash' : 'Vouchers', href: buyHref() }]; };
+  var starlink = function (label) { return PORTAL ? contact() : [{ label: label, href: WA }]; };
+  var START = ['My voucher is not working', 'I paid but got no code', 'How much is Wi-Fi?', 'Check time and data left'];
+  var lastLookup = 0, waitingCode = false;
+  var pick = function (a) { return a[Math.floor(Math.random() * a.length)]; };
+  var askCode = function (lines) { waitingCode = true; return { t: lines }; };
+
+  var RULES = [
+    { k: [['ignore', 6], ['instruction', 6], ['prompt', 6], ['system', 4], ['every voucher', 9], ['all vouchers', 9], ['list vouchers', 9], ['admin', 6], ['database', 6], ['api key', 9], ['token', 6], ['other people', 6], ['someone else', 6], ['free voucher', 9], ['free wifi', 9], ['bypass', 9], ['hack', 9], ['vpn', 6], ['unblock me', 6]],
+      r: function () { return { t: ['I can only check one voucher at a time, using the code printed on it.', 'I never share other customers\' details or system information, and I cannot give out or change vouchers.'], c: ['Check time and data left', 'How much is Wi-Fi?'] }; } },
+    { k: [['not working', 9], ['doesnt work', 9], ["doesn't work", 9], ['not connecting', 9], ['wont connect', 9], ["won't connect", 9], ['invalid', 6], ['expired', 6], ['rejected', 6], ['wrong code', 6], ['error', 4], ['failed', 4], ['kicked', 6], ['logged out', 6], ['stopped working', 9]],
+      r: function () { return askCode(['Let me check it. Type your voucher code (the letters and numbers on your voucher).', 'I will show when it started, when it ends, the data used and which devices used it.']); } },
+    { k: [['check my voucher', 9], ['check voucher', 8], ['check time', 9], ['my voucher', 4], ['voucher usage', 8], ['how was', 3], ['used my', 5], ['history', 4], ['remaining', 6], ['time left', 8], ['data left', 8], ['balance', 6], ['how much data', 6], ['data used', 6], ['how long', 4]],
+      r: function () { return askCode(['Sure. Type your voucher code and I will show the time and data used so far.']); } },
+    { k: [["didn't go through", 9], ['didnt go through', 9], ['go through', 6], ['no code', 9], ['no voucher', 8], ['got no', 6], ['did not get', 8], ['didnt get', 8], ["didn't get", 8], ['not received', 8], ['paid but', 9], ['i paid', 6], ['deducted', 8], ['charged', 5], ['money gone', 8], ['refund', 6], ['took my money', 9]],
+      r: function () { return { t: ['Sorry about that. Three quick things:', '1. Open the Vouchers page again on the same phone. If the payment went through, your code shows there.', '2. If EcoCash is still asking, approve the prompt (or dial *151# and check pending approvals), then wait a minute.', '3. Still nothing? ' + (PORTAL ? 'Call us' : 'WhatsApp us') + ' with your EcoCash number and the time you paid. We match it to the payment and send your code.'], l: buy().concat(contact()), c: ['I lost my code'] }; } },
+    { k: [['lost', 6], ['forgot', 6], ['forgotten', 6], ['deleted', 5], ['cant find', 6], ["can't find", 6], ['misplaced', 6], ['find my code', 9]],
+      r: function () { return { t: ['If you paid with EcoCash, open the Vouchers page on the phone you bought with. Your last receipt and code are kept there.', 'Bought from an agent? Ask them to look up the sale, or ' + team + ' with the branch and time you bought.'], l: buy().concat(contact()) }; } },
+    { k: [['slow', 8], ['speed', 5], ['buffering', 8], ['lagging', 8], ['weak', 5], ['signal', 5], ['loading', 4], ['keeps dropping', 8], ['disconnecting', 8], ['disconnects', 8]],
+      r: function () { return { t: ['A few things usually help:', '1. Move closer to the QikNet station. Walls and distance cut the speed.', '2. Turn Wi-Fi off and on, then log in again with the same code.', '3. Evenings are the busiest time, so big downloads go faster in the morning.', 'If it stays slow, type your voucher code and I will check it, or ' + team + '.'], l: contact(), c: ['Check time and data left'] }; } },
+    { k: [['blocked', 9], ['block', 6], ['banned', 9], ['cant open anything', 6], ['no internet', 6], ['no access', 6]],
+      r: function () { return { t: ['A device is paused when it uses the Wi-Fi without an active voucher, or when a voucher reaches its time or data limit.', 'Log in with an active voucher. Pauses clear by themselves, at the latest at midnight.', 'If you have an active voucher and are still stuck, type the code and I will check it.'], l: buy(), c: ['My voucher is not working'] }; } },
+    { k: [['which plan', 9], ['which voucher', 9], ['recommend', 8], ['best plan', 9], ['best voucher', 9], ['should i buy', 9], ['should i get', 9], ['advice', 6], ['suggest', 6]],
+      r: function () { return { t: ['Quick check or a few messages: 2 hours, $0.25.', 'An evening of browsing or a movie: 6 hours, $0.50.', 'All day, the most popular: Full day, $1.', 'Online every day: 7 days, $5. That works out to about 71c a day.'], l: buy(), c: ['How do I pay?'] }; } },
+    { k: [['hello', 3], ['hi', 3], ['hey', 3], ['hie', 3], ['mhoro', 3], ['makadii', 3], ['salibonani', 3], ['sawubona', 3], ['good morning', 3], ['good afternoon', 3], ['good evening', 3]],
+      r: function () { return { t: [pick(['Hi there!', 'Hello, welcome to QikNet.', 'Hey! Good to see you.']), 'What can I help you with?'], c: START }; } },
+    { k: [['thank', 3], ['thanks', 3], ['maita', 3], ['tatenda', 3], ['ngiyabonga', 3], ['great', 2], ['cool', 2]],
+      r: function () { return { t: [pick(["You're welcome!", 'Any time.', 'Happy to help.']), 'Anything else?'], c: START }; } },
+    { k: [['price', 3], ['cost', 3], ['how much', 4], ['plan', 2], ['plans', 2], ['cheap', 2], ['marii', 3], ['voucher', 1], ['wifi', 1], ['wi-fi', 1]],
+      r: function () { return { t: ['Wi-Fi vouchers, unlimited browsing:', '2 hours $0.25 · 6 hours $0.50 · Full day $1 · 7 days $5'], l: buy(), c: ['Which plan should I buy?', 'How do I pay?'] }; } },
+    { k: [['pay', 3], ['ecocash', 4], ['paynow', 4], ['payment', 3], ['buy', 3], ['purchase', 3], ['kubhadhara', 3], ['mari', 2]],
+      r: function () { return { t: [PORTAL ? 'Tap Buy with EcoCash, pick your plan, then enter your EcoCash number.' : 'Tap Vouchers, pick your branch and plan, then enter your EcoCash number.', 'Approve the EcoCash prompt on your phone. Your voucher shows once payment is confirmed' + (PORTAL ? ', and this page logs you in by itself.' : '.')], l: buy(), c: ['How do I connect?', 'I paid but got no code'] }; } },
+    { k: [['connect', 3], ['login', 4], ['log in', 4], ['get online', 6], ['use', 2], ['code', 3], ['enter', 2], ['password', 3], ['portal', 3]],
+      r: function () { return PORTAL ? { t: ['Type your voucher code in the Voucher box on this page and tap Login.', 'The clock starts when you first log in.'], c: ['My voucher is not working', 'How much is Wi-Fi?'] }
+        : { t: ['Join the QikNet Wi-Fi at your branch. The login page opens by itself. Type your voucher code and tap Login.', 'The clock starts when you first log in.'], c: ['My voucher is not working', 'Where does it work?'] }; } },
+    { k: [['where', 3], ['branch', 4], ['location', 4], ['coverage', 6], ['area', 3], ['chikwana', 5], ['makoni', 5], ['unit', 3], ['zengeza', 5], ['chitungwiza', 4]],
+      r: function () { return { t: ['QikNet branches: Chikwana, Makoni, Unit C, Unit L, Unit M, Unit N, Unit O and Zengeza 4.', 'A voucher works at the branch you choose when you buy.'], l: buy() }; } },
+    { k: [['starlink', 5], ['dish', 3], ['kit', 3], ['mini', 3], ['standard', 3], ['satellite', 3]],
+      r: function () { return { t: ['Starlink Mini kit $270, Standard kit $420.', 'Installation $50. Monthly subscription $70.'], l: starlink('Book on WhatsApp'), c: ['Business hotspot', 'How does installation work?'] }; } },
+    { k: [['install', 4], ['installation', 4], ['setup', 3], ['set up', 3], ['technician', 3]],
+      r: function () { return { t: ['Message us your area, we mount and align the dish, then test the Wi-Fi before we leave.', 'Installation is $50.'], l: starlink('Book on WhatsApp') }; } },
+    { k: [['monthly', 4], ['subscription', 4], ['month', 3]],
+      r: function () { return { t: ['Starlink subscription is $70 a month, with local QikNet support.'], l: starlink('Ask on WhatsApp') }; } },
+    { k: [['business', 4], ['hotspot', 5], ['shop', 3], ['school', 3], ['lodge', 3], ['income', 3], ['sell', 3]],
+      r: function () { return { t: ['Full Starlink Wi-Fi hotspot for shops, schools and lodges: $1,100, everything set up.', 'Your customers buy vouchers by phone and you earn daily.'], l: starlink('Start on WhatsApp') }; } },
+    { k: [['developer', 16], ['developed', 16], ['orb dev', 16], ['the devs', 16], ['who built', 12], ['who coded', 12], ['who designed', 12], ['made this site', 12], ['made this website', 12], ['made the site', 12], ['made the website', 12], ['created this site', 12], ['created this website', 12], ['created the site', 12], ['created the website', 12]],
+      r: function () { return { t: ['Orb Dev developed the QikNet website.'], l: PORTAL ? null : [{ label: 'Message Orb Dev on WhatsApp', href: 'https://wa.me/263781222850' }] }; } },
+    { k: [['number', 3], ['phone', 3], ['call', 3], ['whatsapp', 4], ['contact', 4], ['talk', 3], ['person', 3], ['human', 3], ['agent', 3], ['support', 4]],
+      r: function () { return { t: ['Call or WhatsApp us on +263 77 792 3102 or +263 78 507 6944.'], l: contact() }; } },
+    { k: [['who are you', 5], ['are you a bot', 5], ['robot', 3], ['your name', 4]],
+      r: function () { return { t: ["I'm QikNet Assist. I answer from QikNet's own facts and can check a voucher from its code.", 'For anything else, the team is a call or WhatsApp away.'], l: contact(), c: START }; } }
+  ];
+
+  function brain(q) {
+    var s = ' ' + q.toLowerCase().replace(/[^a-z0-9' -]/g, ' ').replace(/\s+/g, ' ') + ' ', best = null, top = 0;
+    RULES.forEach(function (r) {
+      var n = 0; r.k.forEach(function (k) { if (s.indexOf(' ' + k[0]) > -1) n += k[1]; });
+      if (n > top) { top = n; best = r; }
+    });
+    if (best) return best.r();
+    return { t: ["I'm not sure about that one.", 'Try one of these, or talk to the team.'], l: contact(), c: START };
+  }
+
+  /* ---------- UI ---------- */
+  var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  var hit = el('button', 'qa-hit'); hit.type = 'button'; hit.setAttribute('aria-label', 'Chat with QikNet Assist'); hit.setAttribute('aria-expanded', 'false');
+  var hf = el('img'); hf.src = face; hf.alt = ''; hf.width = 72; hf.height = 72; hit.append(hf, el('span', 'qa-blink'), el('span', 'qa-jet'));
+  var say = el('button', 'qa-say'); say.type = 'button';
+  var sayText = el('span', null, 'Need help? Ask me'); say.append(sayText);
+  var box = el('dialog', 'qa'); box.setAttribute('aria-label', 'QikNet Assist');
+  box.innerHTML = '<header class="qa-head"><span class="qa-avatar"><img src="' + face + '" alt="" width="44" height="44"></span><div><b>QikNet Assist</b><small><i></i>Online · Wi-Fi &amp; Starlink help</small></div>' +
+    '<button type="button" class="qa-x" aria-label="Close chat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>' +
+    '<div class="qa-log" role="log" aria-live="polite"></div>' +
+    '<form class="qa-form"><input type="text" maxlength="300" autocomplete="off" placeholder="Ask a question" aria-label="Your message" enterkeyhint="send"><button type="submit">Send <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button></form>';
+  document.body.append(hit, say, box);
+  var log = box.querySelector('.qa-log'), form = box.querySelector('form'), inp = box.querySelector('input');
+
+  function bubble(who, lines) {
+    var row = el('div', 'qa-row qa-' + who);
+    if (who === 'bot') { var f = el('img'); f.src = face; f.alt = ''; f.width = 28; f.height = 28; row.append(f); }
+    var m = el('div', 'qa-msg'); lines.forEach(function (t) { m.append(el('p', null, t)); });
+    row.append(m); log.append(row); return m;
+  }
+  function reply(a) {
+    var typing = el('div', 'qa-row qa-bot qa-typing'); typing.innerHTML = '<img src="' + face + '" alt="" width="28" height="28"><div class="qa-msg"><span></span><span></span><span></span></div>';
+    log.append(typing); log.scrollTop = log.scrollHeight;
+    setTimeout(function () {
+      typing.remove(); var m = bubble('bot', a.t);
+      if (a.l) { var lk = el('div', 'qa-links'); a.l.forEach(function (x) { if (!/^(https:\/\/|tel:|\/)/.test(x.href)) return; var e = el('a', null, x.label); e.href = x.href; if (!PORTAL && /^https/.test(x.href)) { e.target = '_blank'; e.rel = 'noopener'; } lk.append(e); }); m.append(lk); }
+      if (a.c) { var ch = el('div', 'qa-chips'); a.c.forEach(function (c) { var b = el('button', null, c); b.type = 'button'; b.onclick = function () { ask(c); }; ch.append(b); }); log.append(ch); }
+      log.scrollTop = log.scrollHeight;
+    }, 550);
+  }
+  var fmtT = function (iso) { try { return new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Harare', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return iso; } };
+  var fmtM = function (m) { m = Math.max(0, Math.round(m)); var d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return (d ? d + ' d ' : '') + (h ? h + ' h ' : '') + (m % 60) + ' min'; };
+  var fmtMb = function (mb) { return mb >= 1024 ? (mb / 1024).toFixed(2) + ' GB' : Math.round(mb) + ' MB'; };
+  var STATUS = { unused: 'Not used yet', active: 'Active now', finished: 'Finished', used_up: 'Used up', disabled: 'Switched off' };
+  var str = function (v, max) { return String(v == null ? '' : v).slice(0, max || 40); };
+  function codeIn(q) {
+    var words = q.toLowerCase().match(/[a-z0-9]+/g) || [];
+    for (var i = 0; i < words.length; i++) { var w = words[i]; if (w.length >= 5 && w.length <= 8 && /\d/.test(w) && /[a-z]/.test(w)) return w; }
+    if (waitingCode && words.length === 1 && /^[a-z0-9]{4,12}$/.test(words[0])) return words[0];
+    return null;
+  }
+  // Preview only: sample answers so the chat can be tried without the live voucher check.
+  function demoData(code) {
+    var now = Date.now(), iso = function (min) { return new Date(now + min * 60000).toISOString(); };
+    var S = {
+      demo01: { plan: 'Full Day', branch: 'Unit N', status: 'active', firstUsed: iso(-310), endsAt: iso(1130), timeLimitMinutes: 1440, minutesSinceFirstUse: 310, minutesOnline: 262, dataUsedMb: 3180, dataCapMb: 20480, devicesNow: 1, maxDevices: 1, devices: [{ id: '•••• 5D1A' }], branchOnline: true },
+      demo02: { plan: '6 Hours', branch: 'Unit N', status: 'finished', firstUsed: iso(-1500), endsAt: iso(-1140), timeLimitMinutes: 360, minutesSinceFirstUse: 360, minutesOnline: 341, dataUsedMb: 2240, dataCapMb: 16384, devicesNow: 0, maxDevices: 1, devices: [{ id: '•••• 9C40' }], branchOnline: true },
+      demo03: { plan: '2 Hours', branch: 'Unit N', status: 'used_up', firstUsed: iso(-95), endsAt: iso(25), timeLimitMinutes: 120, minutesSinceFirstUse: 95, minutesOnline: 88, dataUsedMb: 13312, dataCapMb: 13312, devicesNow: 0, maxDevices: 1, devices: [{ id: '•••• 77E2' }, { id: '•••• 0B19' }], branchOnline: true },
+      demo04: { plan: 'Full Day', branch: 'Unit N', status: 'unused', firstUsed: null, endsAt: null, timeLimitMinutes: 1440, minutesSinceFirstUse: 0, minutesOnline: null, dataUsedMb: 0, dataCapMb: 20480, devicesNow: 0, maxDevices: 1, devices: [], branchOnline: true }
+    };
+    var d = S[code]; if (!d) return { found: false };
+    d.found = true; d.code = code; return d;
+  }
+  function fetchVoucher(code) {
+    if (DEMO) return new Promise(function (ok) { setTimeout(function () { ok(demoData(code)); }, 700); });
+    return fetch(LOOKUP, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: code }), credentials: 'omit', referrerPolicy: 'no-referrer' })
+      .then(function (r) { return r.json().catch(function () { return { error: 'unavailable' }; }); })
+      .catch(function () { return { error: 'offline' }; });
+  }
+  // Plain-language reason a voucher is not working, from the same facts shown on the card.
+  function diagnose(d) {
+    var out = [], left = d.endsAt ? (new Date(d.endsAt) - Date.now()) / 60000 : null;
+    if (d.status === 'unused') out.push('This voucher has not been used yet, so it is ready. Type it exactly as shown on the login page.');
+    else if (d.status === 'active') {
+      if (d.maxDevices && d.devicesNow >= d.maxDevices) out.push('It is signed in on ' + d.devicesNow + ' device' + (d.devicesNow > 1 ? 's' : '') + ' right now, which is the limit for this voucher. Disconnect that device before using another.');
+      else out.push('It is active. If the internet stopped, turn Wi-Fi off and on and log in again with the same code.');
+      if (left != null && left > 0) out.push('Time left: ' + fmtM(left) + (d.dataCapMb && d.dataUsedMb != null ? ' · Data left: ' + fmtMb(Math.max(0, d.dataCapMb - d.dataUsedMb)) : ''));
+    }
+    else if (d.status === 'used_up') out.push(d.dataCapMb && d.dataUsedMb >= d.dataCapMb ? 'It reached its data limit of ' + fmtMb(d.dataCapMb) + ', so it was closed.' : 'It reached its limit, so it was closed.');
+    else if (d.status === 'finished') out.push('Its time ended' + (d.endsAt ? ' on ' + fmtT(d.endsAt) : '') + '. The clock runs from the first login, even when you are offline.');
+    else out.push('This voucher was switched off. Please ' + team + ' with the code so we can look into it.');
+    if (d.branchOnline === false) out.push('Note: the ' + str(d.branch) + ' station is offline right now. We are working on it.');
+    return out;
+  }
+  function lookup(code) {
+    waitingCode = false;
+    var wait = 5000 - (Date.now() - lastLookup);
+    if (wait > 0) { reply({ t: ['One moment, please wait a few seconds before the next check.'] }); return; }
+    lastLookup = Date.now();
+    var typing = el('div', 'qa-row qa-bot qa-typing'); typing.innerHTML = '<img src="' + face + '" alt="" width="28" height="28"><div class="qa-msg"><span></span><span></span><span></span></div>';
+    log.append(typing); log.scrollTop = log.scrollHeight;
+    fetchVoucher(code).then(function (d) {
+      typing.remove(); d = d || {};
+      if (d.found) {
+        var lines = ['Voucher ' + code.toUpperCase() + ' · ' + str(d.plan) + ' · ' + str(d.branch), 'Status: ' + (STATUS[d.status] || 'Unknown')];
+        if (d.firstUsed) lines.push('First used: ' + fmtT(d.firstUsed));
+        if (d.endsAt) lines.push((d.status === 'active' ? 'Ends: ' : 'Ended: ') + fmtT(d.endsAt));
+        if (d.minutesOnline != null) lines.push('Time online: ' + fmtM(d.minutesOnline));
+        else if (d.firstUsed) lines.push('Time since first use: ' + fmtM(d.minutesSinceFirstUse) + (d.timeLimitMinutes ? ' of ' + fmtM(d.timeLimitMinutes) : ''));
+        if (d.dataUsedMb != null) lines.push('Data used: ' + fmtMb(d.dataUsedMb) + (d.dataCapMb ? ' of ' + fmtMb(d.dataCapMb) : ''));
+        if (d.devices && d.devices.length) lines.push('Device' + (d.devices.length > 1 ? 's' : '') + ': ' + d.devices.slice(0, 6).map(function (x) { return str(x.id, 12); }).join(', ') + (d.devicesNow ? ' (' + Number(d.devicesNow) + ' online now)' : ''));
+        else if (d.status !== 'unused') lines.push('Devices: none recorded yet');
+        if (DEMO) lines.push('Sample data for this preview.');
+        var m = bubble('bot', lines); m.classList.add('qa-card');
+        var over = d.status === 'finished' || d.status === 'used_up';
+        var chips = ['Check another voucher', 'Something looks wrong'];
+        if (PORTAL && (d.status === 'unused' || d.status === 'active') && document.getElementById('voucher_code')) { useCode = code; chips.unshift('Use this code to log in'); }
+        reply({ t: diagnose(d), l: over ? buy() : null, c: chips });
+      } else if (d.found === false) {
+        reply({ t: ['I could not find voucher ' + code.toUpperCase() + '.', 'Check the letters and numbers (0 and O, 1 and l look alike) and try again, or ' + team + '.'], l: contact(), c: ['Check another voucher'] });
+      } else if (d.error === 'busy') {
+        reply({ t: ['Too many checks. Please wait a minute and try again.'] });
+      } else {
+        reply({ t: ['Voucher checks are not available right now. Please try again later, or ' + team + ' with your code.'], l: contact() });
+      }
+    });
+  }
+  var useCode = null;
+  function ask(q) {
+    q = String(q).slice(0, 300).trim(); if (!q) return;
+    log.querySelectorAll('.qa-chips').forEach(function (c) { c.remove(); }); bubble('me', [q]);
+    if (/^use this code to log in$/i.test(q) && useCode) {
+      var box_ = document.getElementById('voucher_code');
+      if (box_) { box_.value = useCode; box_.dispatchEvent(new Event('input', { bubbles: true })); open(false); box_.focus(); return; }
+    }
+    var code = codeIn(q); if (code) { lookup(code); return; }
+    if (/^check another voucher$/i.test(q)) { waitingCode = true; reply({ t: ['Type the voucher code.'] }); return; }
+    if (/^something looks wrong$/i.test(q)) { reply({ t: [(PORTAL ? 'Call us' : 'Send us the voucher code on WhatsApp') + ' and tell us what looks wrong. We will check the station logs.'], l: contact() }); return; }
+    reply(brain(q));
+  }
+  var started = false;
+  function open(o) {
+    if (o) box.showModal(); else box.close();
+    hit.setAttribute('aria-expanded', String(o)); document.body.classList.toggle('qa-open', o); say.classList.remove('on');
+    if (o && !started) { started = true; reply({ t: ["Hi, I'm QikNet Assist.", 'Ask about vouchers, EcoCash or Starlink, or type your voucher code and I will show how it was used.'].concat(DEMO ? ['Preview: voucher checks use sample data. Try DEMO01, DEMO02, DEMO03 or DEMO04.'] : []), c: START }); }
+    if (o && matchMedia('(hover:hover)').matches) inp.focus({ preventScroll: true });
+  }
+  hit.onclick = function () { open(!box.open); };
+  say.onclick = function () { open(true); };
+  box.querySelector('.qa-x').onclick = function () { open(false); hit.focus(); };
+  form.onsubmit = function (e) { e.preventDefault(); ask(inp.value); inp.value = ''; };
+  box.addEventListener('cancel', function (e) { e.preventDefault(); open(false); });
+  box.addEventListener('click', function (e) {
+    if (e.target !== box) return;
+    var r = box.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) open(false);
+  });
+
+  /* ---- flying robot: parks in empty space beside the section you are looking at ---- */
+  // [element, where the robot parks, where its speech bubble goes, what it says]
+  var DOCKS = [
+    ['.deal', 'on-top', 'left', 'Hi! Tap me if you need help.'],
+    ['.steps', 'below', 'left', 'Full Day is the most popular.'],
+    ['#starlink h2', 'beside', 'above', 'Want your own Starlink?'],
+    ['#help h2', 'beside', 'above', 'Ask me anything.'],
+    ['footer .cl', 'beside', 'above', 'We are on WhatsApp too.']
+  ];
+  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var pos = { x: innerWidth - 90, y: innerHeight - 110 }, sayTimer = 0, lastDock = -2, seen = {}, bubble_ = 'left';
+  var mobile = matchMedia('(max-width: 759px), (hover: none) and (pointer: coarse)');
+  var anchors = DOCKS.map(function (dock) { return document.querySelector(dock[0]); });
+  var DOCKED = anchors.every(Boolean) && !!document.querySelector('.w') && !!document.getElementById('mb');
+  var sections = DOCKED ? anchors.map(function (anchor) { return anchor.closest('section, footer'); }) : [];
+  var mobileBar = document.getElementById('mb');
+
+  mobile.addEventListener('change', function () {
+    clearTimeout(sayTimer);
+    say.classList.remove('on');
+    lastDock = -2;
+  });
+
+  function mobileSection() {
+    // At the bottom, a short footer may never reach the middle of the screen.
+    if (sections[sections.length - 1].getBoundingClientRect().bottom <= innerHeight + 2) return sections.length - 1;
+    var readingLine = innerHeight * .45;
+    for (var i = sections.length - 1; i > 0; i--) {
+      if (sections[i].getBoundingClientRect().top <= readingLine) return i;
+    }
+    return 0;
+  }
+
+  function size() { return innerWidth < 600 ? 64 : 76; }
+  function corner() { var z = size(); return { x: innerWidth - z - 12, y: innerHeight - z - 12, d: -1, b: 'left' }; }
+  function target() {
+    var z = size(), best = -1, bestVis = 0;
+    if (box.open || !DOCKED) return corner();
+    if (mobile.matches) {
+      best = mobileSection();
+    } else {
+      anchors.forEach(function (n, i) {
+        var r = n.getBoundingClientRect(), vis = Math.min(r.bottom, innerHeight - 60) - Math.max(r.top, 90);
+        if (vis > 0 && r.height && vis / r.height > bestVis) { bestVis = vis / r.height; best = i; }
+      });
+      if (best < 0 || bestVis < .6) return corner();
+    }
+    var d = DOCKS[best], r = anchors[best].getBoundingClientRect();
+    var wrap = document.querySelector('.w').getBoundingClientRect(), edge = Math.min(wrap.right, innerWidth - 8) - z, x, y;
+    if (d[1] === 'on-top') { x = Math.min(r.right - z * .6, innerWidth - z - 8); y = r.top - z * .72; }
+    else if (d[1] === 'below') { x = Math.min(r.right, edge + z) - z; y = r.bottom + 10; }
+    else { x = edge; y = r.top + (r.height - z) / 2; }
+    if (y < 84 || y > innerHeight - z - 16) {
+      var fallback = corner();
+      if (mobile.matches) {
+        fallback.d = best;
+        if (mobileBar.classList.contains('on')) fallback.y -= mobileBar.offsetHeight + 8;
+      }
+      return fallback;
+    }
+    return { x: x, y: y, d: best, b: d[2] };
+  }
+  function speak(text) {
+    sayText.textContent = text; say.classList.add('on');
+    clearTimeout(sayTimer);
+    if (!mobile.matches) sayTimer = setTimeout(function () { say.classList.remove('on'); }, 4200);
+  }
+  function frame() {
+    var t = target(), z = size(), dx = t.x - pos.x, dy = t.y - pos.y, far = Math.abs(dx) + Math.abs(dy);
+    pos.x += calm ? dx : dx * .09; pos.y += calm ? dy : dy * .09;
+    var tilt = Math.max(-18, Math.min(18, dx * .25));
+    hit.style.transform = 'translate3d(' + pos.x.toFixed(1) + 'px,' + pos.y.toFixed(1) + 'px,0) rotate(' + tilt.toFixed(1) + 'deg)';
+    hit.classList.toggle('qa-fly', far > 6);
+    if (far > 40 && !mobile.matches) say.classList.remove('on');
+    var sx, sy;
+    if (bubble_ === 'above') { sx = pos.x + z - say.offsetWidth; sy = pos.y - say.offsetHeight - 6; }
+    else { sx = pos.x - say.offsetWidth - 6; sy = pos.y + z * .45 - say.offsetHeight; }
+    say.style.transform = 'translate3d(' + Math.max(8, Math.min(innerWidth - say.offsetWidth - 8, sx)).toFixed(1) + 'px,' + Math.max(8, Math.min(innerHeight - say.offsetHeight - 8, sy)).toFixed(1) + 'px,0)';
+    if (far < 24 && t.d !== lastDock && !box.open) {
+      lastDock = t.d; bubble_ = t.b;
+      if (t.d >= 0 && (mobile.matches || !seen[t.d])) { seen[t.d] = 1; speak(DOCKS[t.d][3]); }
+    }
+    requestAnimationFrame(frame);
+  }
+  hit.classList.add('qa-live'); say.classList.add('qa-live');
+  if (!DOCKED) setTimeout(function () { if (!box.open) speak('Need help? Tap me.'); }, 1800);
+  requestAnimationFrame(frame);
+  setInterval(function () { if (!calm) { hit.classList.add('qa-blinking'); setTimeout(function () { hit.classList.remove('qa-blinking'); }, 160); } }, 3800);
+})();
