@@ -72,6 +72,15 @@
       r: function () { return { t: ["I'm QikNet Assist. I answer from QikNet's own facts and can check a voucher from its code.", 'For anything else, the team is a call or WhatsApp away.'], l: contact(), c: START }; } }
   ];
 
+  function score(q) {
+    var s = ' ' + q.toLowerCase().replace(/[^a-z0-9' -]/g, ' ').replace(/\s+/g, ' ') + ' ', best = null, top = 0;
+    RULES.forEach(function (r) {
+      var n = 0; r.k.forEach(function (k) { if (s.indexOf(' ' + k[0]) > -1) n += k[1]; });
+      if (n > top) { top = n; best = r; }
+    });
+    return best;
+  }
+  function brainHit(q) { return !!score(q); }
   function brain(q) {
     var s = ' ' + q.toLowerCase().replace(/[^a-z0-9' -]/g, ' ').replace(/\s+/g, ' ') + ' ', best = null, top = 0;
     RULES.forEach(function (r) {
@@ -134,10 +143,19 @@
   var fmtMb = function (mb) { return mb >= 1024 ? (mb / 1024).toFixed(2) + ' GB' : Math.round(mb) + ' MB'; };
   var STATUS = { unused: 'Not used yet', active: 'Active now', finished: 'Finished', used_up: 'Used up', disabled: 'Switched off' };
   var str = function (v, max) { return String(v == null ? '' : v).slice(0, max || 40); };
+  // Finds a voucher code in a message. Codes can be all letters (FBSVPB), so a word counts as a code when it
+  // has a digit, is typed in capitals, follows "voucher"/"code", or is the whole message and is not a word we know.
+  var STOP = /^(hello|hi|hey|hie|thanks|thank|okay|ok|please|help|voucher|vouchers|code|codes|price|prices|wifi|ecocash|starlink|yes|no|sure|login|connect|blocked|slow|refund|branch|where|what|when|how|why|who|mhoro|maita|tatenda|makadii|salibonani|sawubona|hotspot|business|install|monthly|plans|plan)$/;
   function codeIn(q) {
-    var words = q.toLowerCase().match(/[a-z0-9]+/g) || [];
-    for (var i = 0; i < words.length; i++) { var w = words[i]; if (w.length >= 5 && w.length <= 8 && /\d/.test(w) && /[a-z]/.test(w)) return w; }
-    if (waitingCode && words.length === 1 && /^[a-z0-9]{4,12}$/.test(words[0])) return words[0];
+    var raw = q.match(/[A-Za-z0-9]+/g) || [], words = raw.map(function (w) { return w.toLowerCase(); });
+    var ok = function (w) { return /^[a-z0-9]{4,12}$/.test(w) && !STOP.test(w); };
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i];
+      if (w.length >= 5 && w.length <= 8 && /\d/.test(w) && /[a-z]/.test(w)) return w;
+      if (raw[i].length >= 5 && raw[i].length <= 8 && /^[A-Z0-9]+$/.test(raw[i]) && /[A-Z]/.test(raw[i]) && ok(w)) return w;
+      if (i > 0 && /^(voucher|code|is)$/.test(words[i - 1]) && w.length >= 5 && w.length <= 8 && ok(w)) return w;
+    }
+    if (words.length === 1 && ok(words[0]) && (waitingCode || (words[0].length >= 5 && words[0].length <= 8 && !brainHit(q)))) return words[0];
     return null;
   }
   // Preview only: sample answers so the chat can be tried without the live voucher check.
