@@ -30,17 +30,14 @@ It is based on the `assets/assist.js` that is live today, so the look and the fl
    <script src="./js/assist.js" defer></script>
    ```
 
-4. Replace the footer's "Call support" bar with a help bar that opens the assistant (any element with `data-qa-open` opens the chat):
-   ```html
-   <footer>
-     <div class="wrap footer-inner help-bar">
-       <div class="help-copy"><strong>Need help? Get answers right now.</strong>
-         <span>QikNet Assist checks your voucher and sorts out payment and connection problems, any time.</span></div>
-       <button type="button" class="help-chat" data-qa-open><img src="./img/assist.webp" alt="" width="30" height="30"><span>Chat with QikNet Assist</span></button>
-     </div>
-   </footer>
-   ```
-   The phone numbers stay reachable inside the chat ("talk to a person").
+4. Replace the footer's "Call support" bar with the "Need help?" bar in `help-bar.html` (change FACE to `./img/assist.webp`).
+   Its styles are already in `assist-portal.css`. The 12 question buttons open the chat and ask that question.
+   The phone numbers stay reachable inside the chat ("Talk to a person").
+
+## The "Need help?" bar on the website
+
+Put `help-bar.html` under the Questions section (change FACE to `brand/assist.webp`) and add `assist-help.css` to the page.
+Any element with `data-qa-open` opens the chat; `data-qa-ask="question"` opens it and asks that question.
 
 Settings (all optional): `mode` ("site" or "portal"), `siteUrl`, `lookupUrl`, `face`, `demo` (sample data, previews only).
 

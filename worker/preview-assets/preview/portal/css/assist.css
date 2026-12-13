@@ -72,16 +72,27 @@ body.qa-open .qa-say{display:none}
 @keyframes pop2{from{opacity:0;transform:translateY(8px) scale(.96)}}
 @keyframes tp{0%,100%{opacity:.3;transform:none}50%{opacity:1;transform:translateY(-3px)}}
 @keyframes jet{from{transform:scaleY(.75);opacity:.7}to{transform:scaleY(1.15);opacity:1}}
-@keyframes popin{from{transform:scale(.6);opacity:0}}/* Footer help bar: points people to the assistant */
-.help-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.help-copy{display:grid;gap:3px;min-width:0;flex:1 1 220px}
-.help-copy strong{font-size:.98rem}
-.help-copy span{font-size:.82rem;color:#d8e2ed;line-height:1.4}
-.help-chat{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:6px 18px 6px 8px;border:0;border-radius:999px;background:#1EC7FF;color:#031127;font:700 .95rem/1.1 inherit;font-family:inherit;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 10px 24px rgba(30,199,255,.28)}
-.help-chat img{width:34px;height:34px;border-radius:50%;background:#0b1a33;object-fit:cover}
-.help-chat:focus-visible{outline:3px solid #fff;outline-offset:3px}
-@media (max-width:480px){.help-chat{width:100%;justify-content:center}}
-/* leave room for the floating robot in the bottom corner */
-footer:has(.help-bar){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-@media (min-width:760px){footer:has(.help-bar){padding-bottom:0}.help-bar{padding-right:120px}}
-.help-chat span{font-weight:700}
+@keyframes popin{from{transform:scale(.6);opacity:0}}/* "Need help?" bar with common questions that open QikNet Assist */
+.qa-help{display:grid;gap:14px;width:100%;min-width:0}
+.qa-help-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.qa-help-copy{display:grid;gap:3px;min-width:0;flex:1 1 240px}
+.qa-help-copy strong{font-size:1rem;color:#fff}
+.qa-help-copy span{font-size:.84rem;color:#d8e2ed;line-height:1.4}
+.qa-help-open{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:6px 18px 6px 7px;border:0;border-radius:999px;background:#1EC7FF;color:#031127;font:700 .95rem/1.1 Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 10px 24px rgba(30,199,255,.28)}
+.qa-help-open img{width:34px;height:34px;border-radius:50%;background:#0b1a33;object-fit:cover}
+.qa-help-chips{display:flex;flex-wrap:wrap;gap:8px}
+.qa-help-chips button{min-height:40px;padding:8px 14px;border:1px solid rgba(30,199,255,.45);border-radius:999px;background:rgba(30,199,255,.08);color:#fff;font:600 .86rem/1.2 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .2s,border-color .2s,transform .2s}
+.qa-help-chips button:hover{background:rgba(30,199,255,.2);border-color:#1EC7FF}
+.qa-help-chips button:active{transform:scale(.97)}
+.qa-help-open:focus-visible,.qa-help-chips button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* phones: one swipeable row of questions instead of a tall wall of buttons */
+@media (max-width:640px){
+  .qa-help-open{width:100%;justify-content:center}
+  .qa-help-chips{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 0 6px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 24px),transparent)}
+  .qa-help-chips::-webkit-scrollbar{display:none}
+  .qa-help-chips button{scroll-snap-align:start;flex:0 0 auto}
+}
+
+footer:has(.qa-help){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+@media (min-width:760px){footer:has(.qa-help){padding-bottom:0}.qa-help{padding-right:110px}}
+footer .footer-inner:has(.qa-help){display:block;padding:20px 0}

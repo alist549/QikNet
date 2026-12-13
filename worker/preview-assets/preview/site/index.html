@@ -322,6 +322,29 @@ body.qa-open .qa-say{display:none}
   .confetti{display:none}
   [data-season="christmas"] .qa-hit::before{animation:none}
 }
+/* "Need help?" bar with common questions that open QikNet Assist */
+.qa-help{display:grid;gap:14px;width:100%;min-width:0}
+.qa-help-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.qa-help-copy{display:grid;gap:3px;min-width:0;flex:1 1 240px}
+.qa-help-copy strong{font-size:1rem;color:#fff}
+.qa-help-copy span{font-size:.84rem;color:#d8e2ed;line-height:1.4}
+.qa-help-open{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:6px 18px 6px 7px;border:0;border-radius:999px;background:#1EC7FF;color:#031127;font:700 .95rem/1.1 Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 10px 24px rgba(30,199,255,.28)}
+.qa-help-open img{width:34px;height:34px;border-radius:50%;background:#0b1a33;object-fit:cover}
+.qa-help-chips{display:flex;flex-wrap:wrap;gap:8px}
+.qa-help-chips button{min-height:40px;padding:8px 14px;border:1px solid rgba(30,199,255,.45);border-radius:999px;background:rgba(30,199,255,.08);color:#fff;font:600 .86rem/1.2 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .2s,border-color .2s,transform .2s}
+.qa-help-chips button:hover{background:rgba(30,199,255,.2);border-color:#1EC7FF}
+.qa-help-chips button:active{transform:scale(.97)}
+.qa-help-open:focus-visible,.qa-help-chips button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* phones: one swipeable row of questions instead of a tall wall of buttons */
+@media (max-width:640px){
+  .qa-help-open{width:100%;justify-content:center}
+  .qa-help-chips{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 0 6px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 24px),transparent)}
+  .qa-help-chips::-webkit-scrollbar{display:none}
+  .qa-help-chips button{scroll-snap-align:start;flex:0 0 auto}
+}
+
+.qa-help-wrap{margin-top:28px;padding:20px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(135deg,rgba(30,199,255,.1),rgba(3,17,39,.6))}
+@media (max-width:640px){.qa-help-wrap{padding:16px}}
 </style>
 <title>QikNet Assist preview: website</title>
 <meta name="claude:search" content="Preview of the QikNet Wi-Fi home page with the QikNet Assist help chat. Tap the robot to ask about vouchers, EcoCash payments or Starlink, or type a sample voucher code to see how it was used. Dark page with cyan accents and night street photos. Voucher checks use sample data.">
@@ -431,6 +454,28 @@ body.qa-open .qa-say{display:none}
       <details><summary>How do I pay?</summary><p>With EcoCash through Paynow. Your voucher comes once payment is confirmed.</p></details>
       <details><summary>Where does my voucher work?</summary><p>At the QikNet branch you pick when you buy.</p></details>
       <details><summary>Why do you need my number?</summary><p>For payment, sending your voucher and support. See the <a href="https://qiknet-wifi.web.app/privacy">Privacy Policy</a>.</p></details>
+    </div>
+    <div class="qa-help-wrap rv" style="--d:.15s">
+<div class="qa-help">
+  <div class="qa-help-top">
+    <div class="qa-help-copy"><strong>Need help? Get answers right now.</strong><span>Tap a question and QikNet Assist answers straight away, any time.</span></div>
+    <button type="button" class="qa-help-open" data-qa-open><img src="brand/assist.webp" alt="" width="34" height="34"><span>Chat with QikNet Assist</span></button>
+  </div>
+  <div class="qa-help-chips" role="list" aria-label="Common questions">
+    <button type="button" role="listitem" data-qa-ask="My voucher is not working">My voucher isn’t working</button>
+    <button type="button" role="listitem" data-qa-ask="I paid but got no code">Paid with EcoCash, no code</button>
+    <button type="button" role="listitem" data-qa-ask="Check time and data left">Time and data left</button>
+    <button type="button" role="listitem" data-qa-ask="How do I connect?">How do I get online?</button>
+    <button type="button" role="listitem" data-qa-ask="My Wi-Fi is slow">Wi-Fi is slow</button>
+    <button type="button" role="listitem" data-qa-ask="Why is my device blocked">My phone is blocked</button>
+    <button type="button" role="listitem" data-qa-ask="I lost my code">I lost my code</button>
+    <button type="button" role="listitem" data-qa-ask="How much is Wi-Fi?">Prices</button>
+    <button type="button" role="listitem" data-qa-ask="Which plan should I buy?">Which plan is best?</button>
+    <button type="button" role="listitem" data-qa-ask="Where does it work?">Where it works</button>
+    <button type="button" role="listitem" data-qa-ask="Starlink prices">Starlink</button>
+    <button type="button" role="listitem" data-qa-ask="Talk to a person">Talk to a person</button>
+  </div>
+</div>
     </div>
   </div>
 </section>

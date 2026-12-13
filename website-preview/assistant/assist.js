@@ -248,7 +248,13 @@
   }
   hit.onclick = function () { open(!box.open); };
   // Any element with data-qa-open (for example a "Get help now" button) opens the chat.
-  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-qa-open]'); if (t) { e.preventDefault(); open(true); } });
+  // data-qa-open opens the chat; data-qa-ask="question" opens it and asks that question straight away.
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-qa-open],[data-qa-ask]'); if (!t) return;
+    e.preventDefault();
+    var q = t.getAttribute('data-qa-ask');
+    if (q) { started = true; open(true); ask(q.slice(0, 120)); } else open(true);
+  });
   say.onclick = function () { open(true); };
   box.querySelector('.qa-x').onclick = function () { open(false); hit.focus(); };
   form.onsubmit = function (e) { e.preventDefault(); ask(inp.value); inp.value = ''; };
@@ -344,7 +350,14 @@
     requestAnimationFrame(frame);
   }
   hit.classList.add('qa-live'); say.classList.add('qa-live');
-  if (!DOCKED) setTimeout(function () { if (!box.open) speak('Need help? Tap me.'); }, 1800);
+  // Pages without dock points: one short greeting, which goes away by itself and is skipped when a help bar is on screen.
+  var helpBar = document.querySelector('.qa-help');
+  var helpInView = function () { if (!helpBar) return false; var r = helpBar.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; };
+  if (!DOCKED) setTimeout(function () {
+    if (box.open || helpInView()) return;
+    speak('Need help? Tap me.'); clearTimeout(sayTimer); sayTimer = setTimeout(function () { say.classList.remove('on'); }, 4200);
+  }, 1800);
+  if (!DOCKED && helpBar) addEventListener('scroll', function () { if (helpInView()) say.classList.remove('on'); }, { passive: true });
   requestAnimationFrame(frame);
   setInterval(function () { if (!calm) { hit.classList.add('qa-blinking'); setTimeout(function () { hit.classList.remove('qa-blinking'); }, 160); } }, 3800);
 })();
