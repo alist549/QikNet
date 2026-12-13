@@ -314,6 +314,57 @@
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) open(false);
   });
 
+
+  /* ---- "Get instant help" ticker: endless slide, pauses on touch or hover, robot lights up the question in front of it ---- */
+  var ICONS = {
+    wifi: '<path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1"/>',
+    cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    gauge: '<path d="M4 18a9 9 0 1 1 16 0"/><path d="M12 13l4-4"/>',
+    block: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',
+    tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
+    star: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+    sat: '<path d="M4 20a16 16 0 0 1 16-16M8 20a12 12 0 0 1 12-12M12 20a8 8 0 0 1 8-8"/>',
+    chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/>'
+  };
+  document.querySelectorAll('.qa-ticker').forEach(function (tk) {
+    var items = [].slice.call(tk.children);
+    items.forEach(function (b) {
+      var ic = ICONS[b.getAttribute('data-icon')];
+      if (ic && !b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ic + '</svg>');
+    });
+    var bot = el('span', 'qa-ticker-bot'); var bi = el('img'); bi.src = face; bi.alt = ''; bot.append(bi);
+    var track = el('div', 'qa-ticker-track'); items.forEach(function (b) { track.append(b); });
+    var row = el('div', 'qa-ticker-row'); tk.parentNode.insertBefore(row, tk); row.append(bot, tk);
+    tk.append(track);
+    if (calmType) return;
+    // A second copy makes the loop seamless; screen readers and the keyboard only see the first.
+    var copy = track.cloneNode(true); copy.setAttribute('aria-hidden', 'true');
+    copy.querySelectorAll('button').forEach(function (b) { b.tabIndex = -1; });
+    tk.append(copy);
+    var x = 34, paused = false, last = performance.now(), speed = 38; // px per second
+    var hold = function () { paused = true; }, go = function () { paused = false; };
+    tk.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') hold(); });
+    tk.addEventListener('pointerleave', go);
+    tk.addEventListener('touchstart', hold, { passive: true });
+    tk.addEventListener('touchend', function () { setTimeout(go, 1800); }, { passive: true });
+    tk.addEventListener('focusin', hold); tk.addEventListener('focusout', go);
+    var all = [].slice.call(tk.querySelectorAll('.qa-ticker-track button'));
+    (function step(now) {
+      var dt = Math.min(64, now - last); last = now;
+      var w = track.offsetWidth + 10;
+      if (!paused && !document.hidden) { x -= speed * dt / 1000; if (-x >= w) x += w; }
+      track.style.transform = copy.style.transform = 'translate3d(' + x.toFixed(1) + 'px,0,0)';
+      // Light the first question that has fully cleared the fade beside the robot.
+      var edge = tk.getBoundingClientRect().left + 30, hit = null;
+      all.forEach(function (b) { if (!hit && b.getBoundingClientRect().left >= edge) hit = b; });
+      all.forEach(function (b) { b.classList.toggle('lit', b === hit); });
+      requestAnimationFrame(step);
+    })(last);
+  });
   /* ---- flying robot: parks in empty space beside the section you are looking at ---- */
   // [element, where the robot parks, where its speech bubble goes, what it says]
   var DOCKS = [

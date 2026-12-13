@@ -323,25 +323,35 @@ body.qa-open .qa-say{display:none}
   .confetti{display:none}
   [data-season="christmas"] .qa-hit::before{animation:none}
 }
-/* "Need help?" bar with common questions that open QikNet Assist */
-.qa-help{display:grid;gap:14px;width:100%;min-width:0}
-.qa-help-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.qa-help-copy{display:grid;gap:3px;min-width:0;flex:1 1 240px}
-.qa-help-copy strong{font-size:1rem;color:#fff}
-.qa-help-copy span{font-size:.84rem;color:#d8e2ed;line-height:1.4}
-.qa-help-open{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:6px 18px 6px 7px;border:0;border-radius:999px;background:#1EC7FF;color:#031127;font:700 .95rem/1.1 var(--qa-font);cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 10px 24px rgba(30,199,255,.28)}
-.qa-help-open img{width:34px;height:34px;border-radius:50%;background:#0b1a33;object-fit:cover}
-.qa-help-chips{display:flex;flex-wrap:wrap;gap:8px}
-.qa-help-chips button{min-height:40px;padding:8px 14px;border:1px solid rgba(30,199,255,.45);border-radius:999px;background:rgba(30,199,255,.08);color:#fff;font:600 .86rem/1.2 var(--qa-font);cursor:pointer;white-space:nowrap;transition:background .2s,border-color .2s,transform .2s}
-.qa-help-chips button:hover{background:rgba(30,199,255,.2);border-color:#1EC7FF}
-.qa-help-chips button:active{transform:scale(.97)}
-.qa-help-open:focus-visible,.qa-help-chips button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-/* phones: one swipeable row of questions instead of a tall wall of buttons */
+/* "Get instant help": a sliding ticker of questions with a small QikNet Assist that lights up each one as it passes */
+.qa-help{display:grid;gap:12px;width:100%;min-width:0;font-family:var(--qa-font)}
+.qa-help-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.qa-help-head strong{font-size:1.05rem;color:#fff;letter-spacing:-.01em}
+.qa-help-live{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;color:#bfeeff}
+.qa-help-live i{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:qaLive 2s infinite}
+@keyframes qaLive{70%{box-shadow:0 0 0 7px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+.qa-ticker-row{position:relative;min-width:0;padding-left:60px}
+.qa-ticker{position:relative;display:flex;gap:10px;overflow:hidden;padding:12px 0;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 34px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 34px,#000 calc(100% - 40px),transparent)}
+.qa-ticker-track{display:flex;gap:10px;flex:0 0 auto;will-change:transform}
+.qa-ticker button{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;min-height:44px;padding:8px 16px 8px 10px;border:1px solid rgba(30,199,255,.35);border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));color:#fff;font:600 .88rem/1.2 var(--qa-font);white-space:nowrap;cursor:pointer;transition:transform .35s cubic-bezier(.34,1.56,.64,1),border-color .3s,background .3s,box-shadow .3s}
+.qa-ticker button svg{width:22px;height:22px;padding:4px;border-radius:8px;background:rgba(30,199,255,.14);color:#1EC7FF;flex:0 0 auto;transition:background .3s,color .3s}
+.qa-ticker button:hover,.qa-ticker button.lit{border-color:#1EC7FF;background:linear-gradient(180deg,rgba(30,199,255,.24),rgba(30,199,255,.08));box-shadow:0 8px 22px rgba(30,199,255,.25);transform:translateY(-3px)}
+.qa-ticker button.lit svg,.qa-ticker button:hover svg{background:#1EC7FF;color:#031127}
+.qa-ticker button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* the little robot that "reads" each question as it slides past */
+.qa-ticker-bot{position:absolute;left:2px;top:50%;width:48px;height:48px;margin-top:-24px;z-index:2;pointer-events:none;animation:qaBotBob 2.4s ease-in-out infinite}
+.qa-ticker-bot img{width:48px;height:48px;border-radius:50%;object-fit:cover;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5)) drop-shadow(0 0 10px rgba(30,199,255,.45))}
+.qa-ticker-bot:after{content:"";position:absolute;left:44px;top:50%;width:22px;height:2px;margin-top:-1px;background:linear-gradient(90deg,#1EC7FF,transparent);border-radius:2px;opacity:.8;animation:qaBeam 1.2s ease-in-out infinite}
+@keyframes qaBotBob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-5px) rotate(4deg)}}
+@keyframes qaBeam{0%,100%{opacity:.25;width:14px}50%{opacity:.9;width:24px}}
+@media (prefers-reduced-motion:reduce){
+  .qa-ticker{overflow-x:auto;scrollbar-width:none}
+  .qa-ticker-bot,.qa-ticker-bot:after,.qa-help-live i{animation:none}
+}
 @media (max-width:640px){
-  .qa-help-open{width:100%;justify-content:center}
-  .qa-help-chips{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 0 6px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 24px),transparent)}
-  .qa-help-chips::-webkit-scrollbar{display:none}
-  .qa-help-chips button{scroll-snap-align:start;flex:0 0 auto}
+  .qa-help-head strong{font-size:1rem}
+  .qa-ticker-row{padding-left:54px}
+  .qa-ticker button{min-height:42px;font-size:.84rem}
 }
 
 .qa-help-wrap{margin-top:28px;padding:20px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(135deg,rgba(30,199,255,.1),rgba(3,17,39,.6))}
@@ -458,19 +468,23 @@ body.qa-open .qa-say{display:none}
     </div>
     <div class="qa-help-wrap rv" style="--d:.15s">
 <div class="qa-help">
-  <div class="qa-help-chips" role="list" aria-label="Common questions">
-    <button type="button" role="listitem" data-qa-ask="My voucher is not working">My voucher isn’t working</button>
-    <button type="button" role="listitem" data-qa-ask="I paid but got no code">Paid with EcoCash, no code</button>
-    <button type="button" role="listitem" data-qa-ask="Check time and data left">Time and data left</button>
-    <button type="button" role="listitem" data-qa-ask="How do I connect?">How do I get online?</button>
-    <button type="button" role="listitem" data-qa-ask="My Wi-Fi is slow">Wi-Fi is slow</button>
-    <button type="button" role="listitem" data-qa-ask="Why is my device blocked">My phone is blocked</button>
-    <button type="button" role="listitem" data-qa-ask="I lost my code">I lost my code</button>
-    <button type="button" role="listitem" data-qa-ask="How much is Wi-Fi?">Prices</button>
-    <button type="button" role="listitem" data-qa-ask="Which plan should I buy?">Which plan is best?</button>
-    <button type="button" role="listitem" data-qa-ask="Where does it work?">Where it works</button>
-    <button type="button" role="listitem" data-qa-ask="Starlink prices">Starlink</button>
-    <button type="button" role="listitem" data-qa-ask="Talk to a person">Talk to a person</button>
+  <div class="qa-help-head">
+    <strong>Get instant help</strong>
+    <span class="qa-help-live"><i></i>QikNet Assist is online</span>
+  </div>
+  <div class="qa-ticker" role="list" aria-label="Get instant help with">
+    <button type="button" role="listitem" data-icon="wifi" data-qa-ask="My voucher is not working">My voucher isn’t working</button>
+    <button type="button" role="listitem" data-icon="cash" data-qa-ask="I paid but got no code">Paid with EcoCash, no code</button>
+    <button type="button" role="listitem" data-icon="clock" data-qa-ask="Check time and data left">Time and data left</button>
+    <button type="button" role="listitem" data-icon="link" data-qa-ask="How do I connect?">How do I get online?</button>
+    <button type="button" role="listitem" data-icon="gauge" data-qa-ask="My Wi-Fi is slow">Wi-Fi is slow</button>
+    <button type="button" role="listitem" data-icon="block" data-qa-ask="Why is my device blocked">My phone is blocked</button>
+    <button type="button" role="listitem" data-icon="key" data-qa-ask="I lost my code">I lost my code</button>
+    <button type="button" role="listitem" data-icon="tag" data-qa-ask="How much is Wi-Fi?">Prices</button>
+    <button type="button" role="listitem" data-icon="star" data-qa-ask="Which plan should I buy?">Which plan is best?</button>
+    <button type="button" role="listitem" data-icon="pin" data-qa-ask="Where does it work?">Where it works</button>
+    <button type="button" role="listitem" data-icon="sat" data-qa-ask="Starlink prices">Starlink</button>
+    <button type="button" role="listitem" data-icon="chat" data-qa-ask="Talk to a person">Talk to a person</button>
   </div>
 </div>
     </div>
