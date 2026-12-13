@@ -40,11 +40,11 @@ export function maskMac(mac) {
   return hex.length >= 4 ? `•••• ${hex.slice(-4)}` : "••••";
 }
 
-function allowedOrigin(origin) {
+export function allowedOrigin(origin) {
   return origin && ALLOWED_ORIGINS.some((pattern) => pattern.test(origin)) ? origin : null;
 }
 
-function respond(body, status, origin) {
+export function respond(body, status, origin) {
   const headers = {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
@@ -181,14 +181,16 @@ export async function handleLookup(request, env, { fetchImpl = (...args) => fetc
 
 // Shared counter for the public voucher check: 6 checks a minute per customer, 120 a minute overall.
 export class LookupLimiter {
-  constructor() {
+  constructor(state) {
+    this.state = state;
     this.hits = new Map();
     this.all = [];
   }
 
   async fetch(request) {
-    const { ip } = await request.json().catch(() => ({}));
-    const key = String(ip ?? "unknown").slice(0, 64);
+    const body = await request.json().catch(() => ({}));
+    if (new URL(request.url).pathname === "/resend") return Response.json({ ok: await this.resendAllowed(body) });
+    const key = String(body.ip ?? "unknown").slice(0, 64);
     const now = Date.now();
     this.all = this.all.filter((t) => now - t < GLOBAL.windowMs);
     const recent = (this.hits.get(key) ?? []).filter((t) => now - t < PER_IP.windowMs);
@@ -198,5 +200,19 @@ export class LookupLimiter {
     this.hits.set(key, recent);
     if (this.hits.size > 5000) this.hits.clear();
     return Response.json({ ok: true });
+  }
+
+  // Code re-sends cost an SMS each: at most 3 an hour per visitor, 3 a day per phone number, 60 a day overall.
+  // Kept in storage so the limits survive restarts.
+  async resendAllowed({ ip, phone }) {
+    const storage = this.state?.storage;
+    const now = Date.now();
+    const read = async (key) => ((storage ? await storage.get(key) : this.hits.get(key)) ?? []).filter((t) => now - t < 86_400_000);
+    const ipKey = `r:ip:${String(ip ?? "unknown").slice(0, 64)}`, phoneKey = `r:ph:${String(phone ?? "").slice(-9)}`, allKey = "r:all";
+    const [byIp, byPhone, all] = await Promise.all([read(ipKey), read(phoneKey), read(allKey)]);
+    if (byIp.filter((t) => now - t < 3_600_000).length >= 3 || byPhone.length >= 3 || all.length >= 60) return false;
+    const save = { [ipKey]: [...byIp, now], [phoneKey]: [...byPhone, now], [allKey]: [...all, now] };
+    if (storage) await storage.put(save); else for (const [k, v] of Object.entries(save)) this.hits.set(k, v);
+    return true;
   }
 }

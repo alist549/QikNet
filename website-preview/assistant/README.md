@@ -69,12 +69,18 @@ returns the answer unchanged. Then:
 
 Do not add workers.dev or run.app to the Ruijie pre-login allow list. Shared cloud addresses there reopen the free-internet tunnel.
 
-## "Paid but got no code" and "lost code"
+## "Paid but got no code" and "lost code": Text me my code
 
-The assistant sends the customer back to the Vouchers page on the same phone, because the site already keeps the pending
-payment and the last receipt there. A stronger version needs one small addition on the site's backend, since payments are
-not in the Worker: `POST /api/public/paynow/recover` with `{ "phone": "07...", "last4": "<last 4 of the payment reference>" }`
-that re-sends or shows the code only when both match a paid sale from the last 24 hours, with a limit of 3 tries per phone per hour.
+The assistant asks for the EcoCash number the customer paid with, the branch and roughly when (last hour, earlier today,
+yesterday, this week), then calls `POST /public/code-resend` on the Worker with `{"phone","branch","when"}`.
+If confirmed EcoCash sales match, the codes (up to 3) are sent by SMS to that same number. The code is never shown on screen,
+and the answer is the same whether or not anything matched. Limits: 3 tries an hour per visitor, 3 texts a day per number,
+60 a day overall.
+
+Add a backend route `POST /api/public/code-resend` that forwards to
+`https://qiknet-automation.alistairpatsanza4.workers.dev/public/code-resend` exactly like the voucher-check route, with the same
+two headers (`x-qiknet-proxy-key`, `x-client-ip`) and CORS for `https://portal-eu.ruijienetworks.com`. Then set
+`window.QIKNET_ASSIST = { ..., resendUrl: "/api/public/code-resend" }` (website) or the full https://qiknet-wifi.web.app URL (hotspot pages).
 
 ## Safety
 

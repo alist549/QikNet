@@ -11,6 +11,7 @@
   var face = CFG.face || 'brand/assist.webp';
   var LOOKUP = CFG.lookupUrl || window.QIKNET_LOOKUP_URL || SITE + '/public/voucher';
   var DEMO = !!CFG.demo;
+  var RESEND = CFG.resendUrl || window.QIKNET_RESEND_URL || LOOKUP.replace(/\/public\/voucher(-check)?$/, function (m, x) { return x ? '/public/code-resend' : '/public/code-resend'; });
   // Before login the hotspot only reaches the QikNet site, so WhatsApp links cannot open there: show phone numbers instead.
   var contact = function () {
     return PORTAL ? [{ label: 'Call 0777 923 102', href: 'tel:+263777923102' }, { label: 'Call 0785 076 944', href: 'tel:+263785076944' }]
@@ -34,9 +35,9 @@
     { k: [['check my voucher', 9], ['check voucher', 8], ['check time', 9], ['my voucher', 4], ['voucher usage', 8], ['how was', 3], ['used my', 5], ['history', 4], ['remaining', 6], ['time left', 8], ['data left', 8], ['balance', 6], ['how much data', 6], ['data used', 6], ['how long', 4]],
       r: function () { return askCode(['Sure. Type your voucher code and I will show the time and data used so far.']); } },
     { k: [["didn't go through", 9], ['didnt go through', 9], ['go through', 6], ['no code', 9], ['no voucher', 8], ['got no', 6], ['did not get', 8], ['didnt get', 8], ["didn't get", 8], ['not received', 8], ['paid but', 9], ['i paid', 6], ['deducted', 8], ['charged', 5], ['money gone', 8], ['refund', 6], ['took my money', 9]],
-      r: function () { return { t: ['Sorry about that. Three quick things:', '1. Open the Vouchers page again on the same phone. If the payment went through, your code shows there.', '2. If EcoCash is still asking, approve the prompt (or dial *151# and check pending approvals), then wait a minute.', '3. Still nothing? ' + (PORTAL ? 'Call us' : 'WhatsApp us') + ' with your EcoCash number and the time you paid. We match it to the payment and send your code.'], l: buy().concat(contact()), c: ['I lost my code'] }; } },
+      r: function () { return { t: ['Sorry about that. Three quick things:', '1. Open the Vouchers page again on the same phone. If the payment went through, your code shows there.', '2. If EcoCash is still asking, approve the prompt (or dial *151# and check pending approvals), then wait a minute.', '3. Or tap Text me my code. Give me the EcoCash number you paid with, the branch and roughly when, and I will text the code to that number.'], l: buy().concat(contact()), c: ['Text me my code', 'I lost my code'] }; } },
     { k: [['lost', 6], ['forgot', 6], ['forgotten', 6], ['deleted', 5], ['cant find', 6], ["can't find", 6], ['misplaced', 6], ['find my code', 9]],
-      r: function () { return { t: ['If you paid with EcoCash, open the Vouchers page on the phone you bought with. Your last receipt and code are kept there.', 'Bought from an agent? Ask them to look up the sale, or ' + team + ' with the branch and time you bought.'], l: buy().concat(contact()) }; } },
+      r: function () { return { t: ['If you paid with EcoCash, open the Vouchers page on the phone you bought with. Your last receipt and code are kept there.', 'Paid with EcoCash? I can text your code to the number you paid with.', 'Bought from an agent? Ask them to look up the sale, or ' + team + ' with the branch and time you bought.'], l: buy().concat(contact()), c: ['Text me my code'] }; } },
     { k: [['slow', 8], ['speed', 5], ['buffering', 8], ['lagging', 8], ['weak', 5], ['signal', 5], ['loading', 4], ['keeps dropping', 8], ['disconnecting', 8], ['disconnects', 8]],
       r: function () { return { t: ['A few things usually help:', '1. Move closer to the QikNet station. Walls and distance cut the speed.', '2. Turn Wi-Fi off and on, then log in again with the same code.', '3. Evenings are the busiest time, so big downloads go faster in the morning.', 'If it stays slow, type your voucher code and I will check it, or ' + team + '.'], l: contact(), c: ['Check time and data left'] }; } },
     { k: [['blocked', 9], ['block', 6], ['banned', 9], ['cant open anything', 6], ['no internet', 6], ['no access', 6]],
@@ -226,6 +227,52 @@
       }
     });
   }
+
+  /* ---- "Text me my code": EcoCash number, branch, when -> code sent by SMS to that number ---- */
+  var RS_BRANCHES = ['Chikwana', 'Makoni', 'Unit C', 'Unit L', 'Unit M', 'Unit N', 'Unit O'];
+  var RS_WHEN = { 'In the last hour': 'hour', 'Earlier today': 'today', 'Yesterday': 'yesterday', 'This week': 'week' };
+  var resend = null;
+  var phoneIn = function (q) {
+    var d = String(q).replace(/\D/g, ''); d = d.length === 12 && d.indexOf('263') === 0 ? d.slice(3) : d.length === 10 && d[0] === '0' ? d.slice(1) : d;
+    return /^7\d{8}$/.test(d) ? '0' + d : null;
+  };
+  function resendStep(q) {
+    if (!resend) return false;
+    if (resend.step === 'phone') {
+      var ph = phoneIn(q);
+      if (!ph) { if (/\d{4,}/.test(q)) { reply({ t: ['That does not look like a Zimbabwe mobile number. Type it like 0771 234 567.'] }); return true; } resend = null; return false; }
+      resend.phone = ph; resend.step = 'branch';
+      reply({ t: ['Thanks. Which branch did you buy for?'], c: RS_BRANCHES }); return true;
+    }
+    if (resend.step === 'branch') {
+      var b = RS_BRANCHES.filter(function (x) { return x.toLowerCase() === q.toLowerCase().trim(); })[0];
+      if (!b) { resend = null; return false; }
+      resend.branch = b; resend.step = 'when';
+      reply({ t: ['And roughly when did you pay?'], c: Object.keys(RS_WHEN) }); return true;
+    }
+    if (resend.step === 'when') {
+      var w = RS_WHEN[Object.keys(RS_WHEN).filter(function (x) { return x.toLowerCase() === q.toLowerCase().trim(); })[0]];
+      if (!w) { resend = null; return false; }
+      var job = resend; resend = null; sendCode(job.phone, job.branch, w); return true;
+    }
+    return false;
+  }
+  function sendCode(phone, branch, when) {
+    var typing = el('div', 'qa-row qa-bot qa-typing'); typing.innerHTML = '<img src="' + face + '" alt="" width="28" height="28"><div class="qa-msg"><span></span><span></span><span></span></div>';
+    log.append(typing); log.scrollTop = log.scrollHeight;
+    var done = function (d) {
+      typing.remove(); d = d || {};
+      var masked = '•••• ' + phone.slice(-4);
+      if (d.ok) reply({ t: ['Done. If ' + masked + ' paid with EcoCash for ' + branch + ' in that time, the code is on its way to that number by SMS. It can take a minute.', 'For your safety the code is only ever sent to the number that paid, never shown here.'], c: ['Check another voucher', 'Talk to a person'] });
+      else if (d.error === 'busy') reply({ t: ['Too many requests for now. Please try again later, or ' + team + '.'], l: contact() });
+      else reply({ t: ['I could not send it right now. Please try again in a few minutes, or ' + team + ' with your EcoCash number and the time you paid.'], l: contact() });
+    };
+    if (DEMO) { setTimeout(function () { done({ ok: true }); }, 700); return; }
+    fetch(RESEND, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: phone, branch: branch, when: when }), credentials: 'omit', referrerPolicy: 'no-referrer' })
+      .then(function (r) { return r.json().catch(function () { return { error: 'unavailable' }; }); })
+      .catch(function () { return { error: 'offline' }; })
+      .then(done);
+  }
   var useCode = null;
   function ask(q) {
     q = String(q).slice(0, 300).trim(); if (!q) return;
@@ -234,6 +281,8 @@
       var box_ = document.getElementById('voucher_code');
       if (box_) { box_.value = useCode; box_.dispatchEvent(new Event('input', { bubbles: true })); open(false); box_.focus(); return; }
     }
+    if (/^text me my code$/i.test(q)) { waitingCode = false; resend = { step: 'phone' }; reply({ t: ['I can text your code to the EcoCash number you paid with.', 'What is that number?'] }); return; }
+    if (resendStep(q)) return;
     var code = codeIn(q); if (code) { lookup(code); return; }
     if (/^check another voucher$/i.test(q)) { waitingCode = true; reply({ t: ['Type the voucher code.'] }); return; }
     if (/^something looks wrong$/i.test(q)) { reply({ t: [(PORTAL ? 'Call us' : 'Send us the voucher code on WhatsApp') + ' and tell us what looks wrong. We will check the station logs.'], l: contact() }); return; }

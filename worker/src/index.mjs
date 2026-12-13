@@ -1,3 +1,4 @@
+import { RESEND_PATH, handleResend } from "./resend.mjs";
 import { MONITOR_REPORT_KEY, runMonitor } from "./monitor.mjs";
 import { SYNC_REPORT_KEY, runSync } from "./sync.mjs";
 import { BLOCKER_DAY_REPORT_KEY, BLOCKER_STATE_KEY, finishBlockerDay, isHarareMidnight, runBlocker } from "./blocker.mjs";
@@ -56,6 +57,7 @@ export default {
   //   POST /public/voucher {code}             (no token: QikNet Assist voucher check, rate limited)
   async fetch(request, env) {
     if (new URL(request.url).pathname === LOOKUP_PATH) return handleLookup(request, env);
+    if (new URL(request.url).pathname === RESEND_PATH) return handleResend(request, env);
     if (!env.MANUAL_RUN_TOKEN || !(await authorised(request, env.MANUAL_RUN_TOKEN))) {
       return json({ error: "Unauthorised." }, 401);
     }
