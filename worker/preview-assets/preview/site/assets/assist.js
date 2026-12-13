@@ -54,9 +54,9 @@
       r: function () { return { t: [PORTAL ? 'Tap Buy with EcoCash, pick your plan, then enter your EcoCash number.' : 'Tap Vouchers, pick your branch and plan, then enter your EcoCash number.', 'Approve the EcoCash prompt on your phone. Your voucher shows once payment is confirmed' + (PORTAL ? ', and this page logs you in by itself.' : '.')], l: buy(), c: ['How do I connect?', 'I paid but got no code'] }; } },
     { k: [['connect', 3], ['login', 4], ['log in', 4], ['get online', 6], ['use', 2], ['code', 3], ['enter', 2], ['password', 3], ['portal', 3]],
       r: function () { return PORTAL ? { t: ['Type your voucher code in the Voucher box on this page and tap Login.', 'The clock starts when you first log in.'], c: ['My voucher is not working', 'How much is Wi-Fi?'] }
-        : { t: ['Join the QikNet Wi-Fi at your branch. The login page opens by itself. Type your voucher code and tap Login.', 'The clock starts when you first log in.'], c: ['My voucher is not working', 'Where does it work?'] }; } },
+        : { t: ['Join the QikNet Wi-Fi at any of our branches. The login page opens by itself. Type your voucher code and tap Login.', 'The clock starts when you first log in.'], c: ['My voucher is not working', 'Where does it work?'] }; } },
     { k: [['where', 3], ['branch', 4], ['location', 4], ['coverage', 6], ['area', 3], ['chikwana', 5], ['makoni', 5], ['unit', 3], ['zengeza', 5], ['chitungwiza', 4]],
-      r: function () { return { t: ['QikNet branches: Chikwana, Makoni, Unit C, Unit L, Unit M, Unit N, Unit O and Zengeza 4.', 'A voucher works at the branch you choose when you buy.'], l: buy() }; } },
+      r: function () { return { t: ['Your voucher works at any QikNet branch: Chikwana, Makoni, Unit C, Unit L, Unit M, Unit N and Unit O.', 'It does not matter which branch you picked when you bought it.'], l: buy() }; } },
     { k: [['starlink', 5], ['dish', 3], ['kit', 3], ['mini', 3], ['standard', 3], ['satellite', 3]],
       r: function () { return { t: ['Starlink Mini kit $270, Standard kit $420.', 'Installation $50. Monthly subscription $70.'], l: starlink('Book on WhatsApp'), c: ['Business hotspot', 'How does installation work?'] }; } },
     { k: [['install', 4], ['installation', 4], ['setup', 3], ['set up', 3], ['technician', 3]],
@@ -189,7 +189,7 @@
     else if (d.status === 'used_up') out.push(d.endedReason === 'data' || (d.dataCapMb && d.dataUsedMb >= d.dataCapMb) ? 'It reached its data limit of ' + fmtMb(d.dataCapMb) + (d.endsAt ? ' on ' + fmtT(d.endsAt) : '') + ', so it was closed. A new voucher gets you back online.' : d.endedReason === 'time' ? 'It used all its hours online, so it was closed.' : 'It reached its limit, so it was closed.');
     else if (d.status === 'finished') out.push('Its time ended' + (d.endsAt ? ' on ' + fmtT(d.endsAt) : '') + '. The clock runs from the first login, even when you are offline.');
     else out.push('This voucher was switched off. Please ' + team + ' with the code so we can look into it.');
-    if (d.branchOnline === false) out.push('Note: the ' + str(d.branch) + ' station is offline right now. We are working on it.');
+    if (d.branchOnline === false) out.push('Note: the ' + str(d.branch) + ' station is offline right now. We are working on it. Your voucher also works at any other QikNet branch.');
     return out;
   }
   function lookup(code) {
