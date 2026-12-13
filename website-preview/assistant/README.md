@@ -30,6 +30,18 @@ It is based on the `assets/assist.js` that is live today, so the look and the fl
    <script src="./js/assist.js" defer></script>
    ```
 
+4. Replace the footer's "Call support" bar with a help bar that opens the assistant (any element with `data-qa-open` opens the chat):
+   ```html
+   <footer>
+     <div class="wrap footer-inner help-bar">
+       <div class="help-copy"><strong>Need help? Get answers right now.</strong>
+         <span>QikNet Assist checks your voucher and sorts out payment and connection problems, any time.</span></div>
+       <button type="button" class="help-chat" data-qa-open><img src="./img/assist.webp" alt="" width="30" height="30"><span>Chat with QikNet Assist</span></button>
+     </div>
+   </footer>
+   ```
+   The phone numbers stay reachable inside the chat ("talk to a person").
+
 Settings (all optional): `mode` ("site" or "portal"), `siteUrl`, `lookupUrl`, `face`, `demo` (sample data, previews only).
 
 ## The voucher check API

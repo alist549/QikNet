@@ -229,6 +229,8 @@
     if (o && matchMedia('(hover:hover)').matches) inp.focus({ preventScroll: true });
   }
   hit.onclick = function () { open(!box.open); };
+  // Any element with data-qa-open (for example a "Get help now" button) opens the chat.
+  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-qa-open]'); if (t) { e.preventDefault(); open(true); } });
   say.onclick = function () { open(true); };
   box.querySelector('.qa-x').onclick = function () { open(false); hit.focus(); };
   form.onsubmit = function (e) { e.preventDefault(); ask(inp.value); inp.value = ''; };
