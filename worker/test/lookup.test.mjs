@@ -51,3 +51,13 @@ test("closed vouchers use the meter summary", async () => {
   assert.equal(out.devicesUsed, 1);
   assert.equal(out.endedReason, "data");
 });
+
+test("the shared limiter allows 6 checks a minute per customer", async () => {
+  const { LookupLimiter } = await import("../src/lookup.mjs");
+  const limiter = new LookupLimiter();
+  const ask = async (ip) => (await (await limiter.fetch(new Request("https://limiter/check", { method: "POST", body: JSON.stringify({ ip }) }))).json()).ok;
+  const results = [];
+  for (let i = 0; i < 8; i++) results.push(await ask("192.0.2.1"));
+  assert.deepEqual(results, [true, true, true, true, true, true, false, false]);
+  assert.equal(await ask("192.0.2.2"), true);
+});

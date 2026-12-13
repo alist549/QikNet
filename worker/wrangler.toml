@@ -63,3 +63,11 @@ namespace_id = "1001"
   [ratelimits.simple]
   limit = 6
   period = 60
+
+[[durable_objects.bindings]]
+name = "LOOKUP_LIMITER"
+class_name = "LookupLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LookupLimiter"]

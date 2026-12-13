@@ -1,9 +1,10 @@
+:root{--qa-font:system-ui, Arial, sans-serif}
 .qa,.qa-hit,.qa-say{--cy:#1EC7FF;--nv:#031127;--gr:#D4D4D8;--line:rgba(255,255,255,.14)}
 /* ---- QikNet Assist ---- */
 .qa-hit{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;width:60px;height:60px;padding:0;border:0;border-radius:50%;background:#0b1a33;box-shadow:0 0 0 2px var(--cy),0 12px 30px rgba(0,0,0,.55),0 0 26px rgba(30,199,255,.45);cursor:pointer;animation:bob 3.2s ease-in-out infinite}
 .qa-hit img{width:60px;height:60px;border-radius:50%;object-fit:cover;display:block}
 .qa-hit:after{content:"";position:absolute;top:2px;right:2px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid #0b1a33}
-.qa-say{position:fixed;right:84px;bottom:calc(30px + env(safe-area-inset-bottom));z-index:40;border:0;border-radius:18px 18px 4px 18px;background:#fff;color:var(--nv);font:600 clamp(.75rem,calc(.56rem + .95vw),.875rem)/1.35 Inter,sans-serif;padding:.5em .85em;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,.45);opacity:0;transform:scale(.5) translateY(10px);transform-origin:100% 100%;pointer-events:none;transition:opacity .25s,transform .4s cubic-bezier(.34,1.56,.64,1)}
+.qa-say{position:fixed;right:84px;bottom:calc(30px + env(safe-area-inset-bottom));z-index:40;border:0;border-radius:18px 18px 4px 18px;background:#fff;color:var(--nv);font:600 clamp(.75rem,calc(.56rem + .95vw),.875rem)/1.35 var(--qa-font);padding:.5em .85em;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,.45);opacity:0;transform:scale(.5) translateY(10px);transform-origin:100% 100%;pointer-events:none;transition:opacity .25s,transform .4s cubic-bezier(.34,1.56,.64,1)}
 .qa-say.on{opacity:1;transform:none;pointer-events:auto}
 .qa{position:fixed;inset:auto;margin:0;padding:0;color:#fff;max-width:none;max-height:none;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:41;width:min(380px,calc(100vw - 16px));height:min(540px,calc(100dvh - 120px));display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;background:linear-gradient(180deg,rgba(6,13,28,.62),rgba(6,13,28,.16) 55%,rgba(6,13,28,.7)),#081221 url(../img/starlink-orbit.webp) center/cover no-repeat;border:1px solid rgba(30,199,255,.3);border-radius:24px;box-shadow:0 30px 70px rgba(0,0,0,.6);animation:qin .3s cubic-bezier(.2,.8,.2,1)}
 .qa:not([open]){display:none}
@@ -31,16 +32,16 @@
 .qa-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .qa-links a{display:inline-flex;align-items:center;height:34px;padding:0 12px;border-radius:99px;background:var(--cy);color:var(--nv);font-weight:700;font-size:13px}
 .qa-chips{display:flex;flex-wrap:wrap;gap:8px;padding-left:36px}
-.qa-chips button{min-height:40px;padding:0 13px;border-radius:12px;border:1px solid rgba(30,199,255,.55);background:rgba(30,199,255,.08);color:#fff;font:500 13.5px Inter,sans-serif;cursor:pointer}
+.qa-chips button{min-height:40px;padding:0 13px;border-radius:12px;border:1px solid rgba(30,199,255,.55);background:rgba(30,199,255,.08);color:#fff;font:500 13.5px var(--qa-font);cursor:pointer}
 .qa-chips button:hover{background:rgba(30,199,255,.2)}
 .qa-typing .qa-msg{display:flex;gap:4px;padding:14px}
 .qa-typing span{width:7px;height:7px;border-radius:50%;background:var(--gr);animation:tp 1s infinite}
 .qa-typing span:nth-child(2){animation-delay:.15s}
 .qa-typing span:nth-child(3){animation-delay:.3s}
 .qa-form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
-.qa-form input{flex:1;min-width:0;height:46px;padding:0 14px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#fff;font:16px Inter,sans-serif}
+.qa-form input{flex:1;min-width:0;height:46px;padding:0 14px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#fff;font:16px var(--qa-font)}
 .qa-form input:focus{outline:2px solid var(--cy);outline-offset:0}
-.qa-form button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:46px;padding:0 18px;border:0;border-radius:14px;background:var(--cy);color:var(--nv);font:700 15px Inter,sans-serif;cursor:pointer}
+.qa-form button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:46px;padding:0 18px;border:0;border-radius:14px;background:var(--cy);color:var(--nv);font:700 15px var(--qa-font);cursor:pointer}
 body.qa-open .mb{display:none}
 /* flying QikNet Assist */
 .qa-hit.qa-live{top:0;left:0;right:auto;bottom:auto;width:76px;height:76px;background:none;box-shadow:none;border-radius:0;animation:none;will-change:transform;transition:none}
@@ -78,10 +79,10 @@ body.qa-open .qa-say{display:none}
 .qa-help-copy{display:grid;gap:3px;min-width:0;flex:1 1 240px}
 .qa-help-copy strong{font-size:1rem;color:#fff}
 .qa-help-copy span{font-size:.84rem;color:#d8e2ed;line-height:1.4}
-.qa-help-open{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:6px 18px 6px 7px;border:0;border-radius:999px;background:#1EC7FF;color:#031127;font:700 .95rem/1.1 Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 10px 24px rgba(30,199,255,.28)}
+.qa-help-open{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:6px 18px 6px 7px;border:0;border-radius:999px;background:#1EC7FF;color:#031127;font:700 .95rem/1.1 var(--qa-font);cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 10px 24px rgba(30,199,255,.28)}
 .qa-help-open img{width:34px;height:34px;border-radius:50%;background:#0b1a33;object-fit:cover}
 .qa-help-chips{display:flex;flex-wrap:wrap;gap:8px}
-.qa-help-chips button{min-height:40px;padding:8px 14px;border:1px solid rgba(30,199,255,.45);border-radius:999px;background:rgba(30,199,255,.08);color:#fff;font:600 .86rem/1.2 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .2s,border-color .2s,transform .2s}
+.qa-help-chips button{min-height:40px;padding:8px 14px;border:1px solid rgba(30,199,255,.45);border-radius:999px;background:rgba(30,199,255,.08);color:#fff;font:600 .86rem/1.2 var(--qa-font);cursor:pointer;white-space:nowrap;transition:background .2s,border-color .2s,transform .2s}
 .qa-help-chips button:hover{background:rgba(30,199,255,.2);border-color:#1EC7FF}
 .qa-help-chips button:active{transform:scale(.97)}
 .qa-help-open:focus-visible,.qa-help-chips button:focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -95,5 +96,5 @@ body.qa-open .qa-say{display:none}
 
 footer:has(.qa-help){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 @media (min-width:760px){footer:has(.qa-help){padding-bottom:0}.qa-help{padding-right:110px}}
-footer:has(.qa-help) .qa-help-chips{justify-content:center}
+@media (min-width:641px){footer:has(.qa-help) .qa-help-chips{justify-content:center}}
 footer .footer-inner:has(.qa-help){display:block;padding:20px 0}

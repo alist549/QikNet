@@ -129,6 +129,18 @@ export async function handleLookup(request, env, { fetchImpl = (...args) => fetc
     const { success } = await env.LOOKUP_LIMIT.limit({ key: ip });
     if (!success) return respond({ error: "busy", message: "Too many checks. Please wait a minute and try again." }, 429, origin);
   }
+  if (env.LOOKUP_LIMITER) {
+    // One Durable Object keeps the counts for every Worker instance, so the limits hold however requests are spread.
+    let allowed = true;
+    try {
+      const stub = env.LOOKUP_LIMITER.get(env.LOOKUP_LIMITER.idFromName("voucher-check"));
+      const answer = await stub.fetch("https://limiter/check", { method: "POST", body: JSON.stringify({ ip }) });
+      allowed = (await answer.json()).ok !== false;
+    } catch (error) {
+      console.error("voucher check limiter failed:", String(error?.message ?? error).slice(0, 120));
+    }
+    if (!allowed) return respond({ error: "busy", message: "Too many checks. Please wait a minute and try again." }, 429, origin);
+  }
   if (overLimit(ip, now())) return respond({ error: "busy", message: "Too many checks. Please wait a minute and try again." }, 429, origin);
 
   let body = {};
@@ -164,5 +176,27 @@ export async function handleLookup(request, env, { fetchImpl = (...args) => fetc
   } catch (error) {
     console.error("voucher check failed:", String(error?.message ?? error).slice(0, 200));
     return respond({ error: "unavailable", message: "Voucher check is not available right now. Please try again in a few minutes." }, 503, origin);
+  }
+}
+
+// Shared counter for the public voucher check: 6 checks a minute per customer, 120 a minute overall.
+export class LookupLimiter {
+  constructor() {
+    this.hits = new Map();
+    this.all = [];
+  }
+
+  async fetch(request) {
+    const { ip } = await request.json().catch(() => ({}));
+    const key = String(ip ?? "unknown").slice(0, 64);
+    const now = Date.now();
+    this.all = this.all.filter((t) => now - t < GLOBAL.windowMs);
+    const recent = (this.hits.get(key) ?? []).filter((t) => now - t < PER_IP.windowMs);
+    if (recent.length >= PER_IP.limit || this.all.length >= GLOBAL.limit) return Response.json({ ok: false });
+    recent.push(now);
+    this.all.push(now);
+    this.hits.set(key, recent);
+    if (this.hits.size > 5000) this.hits.clear();
+    return Response.json({ ok: true });
   }
 }
