@@ -95,4 +95,5 @@ body.qa-open .qa-say{display:none}
 
 footer:has(.qa-help){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 @media (min-width:760px){footer:has(.qa-help){padding-bottom:0}.qa-help{padding-right:110px}}
+footer:has(.qa-help) .qa-help-chips{justify-content:center}
 footer .footer-inner:has(.qa-help){display:block;padding:20px 0}

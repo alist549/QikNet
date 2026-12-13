@@ -30,13 +30,13 @@ It is based on the `assets/assist.js` that is live today, so the look and the fl
    <script src="./js/assist.js" defer></script>
    ```
 
-4. Replace the footer's "Call support" bar with the "Need help?" bar in `help-bar.html` (change FACE to `./img/assist.webp`).
+4. Replace the footer's "Call support" bar with the question links in `help-bar.html`.
    Its styles are already in `assist-portal.css`. The 12 question buttons open the chat and ask that question.
    The phone numbers stay reachable inside the chat ("Talk to a person").
 
-## The "Need help?" bar on the website
+## The question links on the website
 
-Put `help-bar.html` under the Questions section (change FACE to `brand/assist.webp`) and add `assist-help.css` to the page.
+Put `help-bar.html` under the Questions section and add `assist-help.css` to the page.
 Any element with `data-qa-open` opens the chat; `data-qa-ask="question"` opens it and asks that question.
 
 Settings (all optional): `mode` ("site" or "portal"), `siteUrl`, `lookupUrl`, `face`, `demo` (sample data, previews only).
@@ -87,8 +87,8 @@ that re-sends or shows the code only when both match a paid sale from the last 2
   It returns no phone numbers and no full device addresses (last 4 characters only).
 - Limits: 6 checks a minute per IP and 120 a minute overall in the Worker, plus a 5 second gap in the chat.
   Codes are random 6-character strings, so guessing is not practical at that rate.
-- Proxying: all forwarded checks come from one server, so the proxy must send two headers or every customer shares one
-  6-a-minute limit: `x-qiknet-proxy-key: <shared key>` and `x-client-ip: <the customer's IP>`. The key is a Worker secret
-  (`LOOKUP_PROXY_KEY`) that Alistair hands over privately. It stays on the server and never goes into page code.
+- Proxying: all forwarded checks come from one server, so the backend must send two headers or every customer shares one
+  6-a-minute limit: `x-qiknet-proxy-key: <key>` and `x-client-ip: <the customer's IP>`. Alistair has the key and passes it
+  on privately. Keep it in the backend's environment settings only, never in page code or in git.
 - The API is read-only: it reuses the monitor's existing Ruijie session and cannot change, create or disable anything.
 - Answers are never cached (`cache-control: no-store`).

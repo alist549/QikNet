@@ -54,3 +54,12 @@ enabled = true
 # Preview pages for QikNet Assist (read-only copies, served at /preview/site/ and /preview/portal/).
 [assets]
 directory = "./preview-assets"
+
+# Per-customer limit for the public voucher check (6 a minute). Shared across Worker instances, unlike in-memory counts.
+[[ratelimits]]
+name = "LOOKUP_LIMIT"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 6
+  period = 60
