@@ -350,7 +350,7 @@
       var ic = ICONS[b.getAttribute('data-icon')];
       if (ic && !b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ic + '</svg>');
     });
-    var bot = el('span', 'qa-ticker-bot'); var bi = el('img'); bi.src = face; bi.alt = ''; bot.append(bi);
+    var bot = el('button', 'qa-ticker-bot'); bot.type = 'button'; bot.setAttribute('data-qa-open', ''); bot.setAttribute('aria-label', 'Chat with QikNet Assist'); var bi = el('img'); bi.src = face; bi.alt = ''; bot.append(bi);
     var track = el('div', 'qa-ticker-track'); items.forEach(function (b) { track.append(b); });
     var row = el('div', 'qa-ticker-row'); tk.parentNode.insertBefore(row, tk); row.append(bot, tk);
     tk.append(track);

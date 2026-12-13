@@ -371,6 +371,8 @@ body:has(.qa-dock){padding-bottom:var(--qa-dock,0px)}
   .qa-dock .qa-ticker{padding:6px 0}
   .qa-dock .qa-ticker button{min-height:38px;font-size:.82rem}
 }
+.qa-ticker-bot{pointer-events:auto;cursor:pointer;border:0;padding:0;background:none;border-radius:50%}
+.qa-ticker-bot:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .qa-help-wrap{margin-top:28px;padding:20px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(135deg,rgba(30,199,255,.1),rgba(3,17,39,.6))}
 @media (max-width:640px){.qa-help-wrap{padding:16px}}
 </style>
@@ -486,8 +488,7 @@ body:has(.qa-dock){padding-bottom:var(--qa-dock,0px)}
     <div class="qa-help-wrap rv" style="--d:.15s">
 <div class="qa-help">
   <div class="qa-help-head">
-    <strong>Get instant help</strong>
-    <span class="qa-help-live"><i></i>QikNet Assist is online</span>
+    <strong>Get instant help 24/7</strong>
   </div>
   <div class="qa-ticker" role="list" aria-label="Get instant help with">
     <button type="button" role="listitem" data-icon="wifi" data-qa-ask="My voucher is not working">My voucher isn’t working</button>

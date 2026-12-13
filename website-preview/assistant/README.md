@@ -32,7 +32,7 @@ It is based on the `assets/assist.js` that is live today, so the look and the fl
 
 4. Replace the footer's "Call support" bar with the question links in `help-bar.html`.
    Its styles are already in `assist-portal.css`. It is a "Get instant help" ticker: 12 question buttons slide past slowly,
-   a small QikNet Assist robot sits on the left and lights up the next question, and the slide pauses on touch, hover or keyboard focus.
+   a small QikNet Assist robot sits on the left and lights up the next question (tapping the robot opens the chat), and the slide pauses on touch, hover or keyboard focus.
    Each button has `data-icon` (wifi, cash, clock, link, gauge, block, key, tag, star, pin, sat, chat); assist.js adds the icon and the robot.
    With reduced motion on, it is a plain row you can swipe.
    assist.js pins this bar to the bottom of the screen on every page and screen size (so it is seen without scrolling),

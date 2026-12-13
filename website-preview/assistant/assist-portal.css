@@ -124,3 +124,5 @@ body:has(.qa-dock){padding-bottom:var(--qa-dock,0px)}
   .qa-dock .qa-ticker{padding:6px 0}
   .qa-dock .qa-ticker button{min-height:38px;font-size:.82rem}
 }
+.qa-ticker-bot{pointer-events:auto;cursor:pointer;border:0;padding:0;background:none;border-radius:50%}
+.qa-ticker-bot:focus-visible{outline:3px solid #fff;outline-offset:2px}
